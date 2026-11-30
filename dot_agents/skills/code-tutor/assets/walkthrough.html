@@ -7,98 +7,216 @@
   <title>Code tutor: example transfer flow</title>
   <style>
     :root {
-      font-family: system-ui, sans-serif;
-      line-height: 1.55;
-      color: #172b2d;
-      background: #f6f8f7;
+      color-scheme: light dark;
+      --page: #faf8f2;
+      --panel: #fffdf8;
+      --text: #202922;
+      --muted: #4b5b50;
+      --accent: #175a49;
+      --rule: #9da89f;
+      --tint: #e3efe8;
+      font: 1.0625rem/1.6 system-ui, sans-serif;
+      background: var(--page);
+      color: var(--text);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --page: #151d19;
+        --panel: #1d2822;
+        --text: #ecf2eb;
+        --muted: #b9c7bd;
+        --accent: #a5dfc7;
+        --rule: #6c8072;
+        --tint: #243c31;
+      }
     }
     body {
-      max-width: 44rem;
+      max-inline-size: 43rem;
       margin: 0 auto;
-      padding: 1.25rem clamp(1rem, 4vw, 2rem) 3rem;
+      padding: clamp(1.5rem, 6vw, 3.5rem) clamp(1rem, 5vw, 2.25rem) 3rem;
       overflow-wrap: anywhere;
     }
-    h1, h2, h3 { line-height: 1.2; }
-    section, footer { margin-block-start: 2rem; }
-    a { color: #075665; text-underline-offset: 0.18em; }
-    :focus-visible { outline: 0.18rem solid #075665; outline-offset: 0.2rem; }
-    .map, details {
-      background: #fff;
-      border: 1px solid #9eaeac;
-      padding: 1rem;
-    }
-    .map ol { margin-block-end: 0; padding-inline-start: 1.5rem; }
-    .map li { margin-block: 0.6rem; padding-inline-start: 0.25rem; }
-    .branches {
-      border-inline-start: 2px solid #9eaeac;
-      margin-block-start: 0.6rem;
-      padding-inline-start: 1.5rem;
-    }
-    .branches strong { display: block; }
-    .changed { font-weight: 700; }
-    summary { cursor: pointer; font-weight: 650; padding-block: 0.3rem; }
-    .source { font-size: 0.95rem; }
+    h1, h2 { line-height: 1.2; margin-block: 0 0.6em; }
+    h1 { font-size: clamp(1.9rem, 5vw, 2.75rem); text-wrap: balance; }
+    h2 { font-size: 1.35rem; }
+    p { margin-block: 0.65em; }
+    a { color: var(--accent); text-underline-offset: 0.18em; }
+    :focus-visible { outline: 0.15rem solid var(--accent); outline-offset: 0.2rem; }
     :target { scroll-margin-block-start: 1rem; }
+    h2:target { background: var(--tint); }
+    .takeaway {
+      border-inline-start: 0.2rem solid var(--accent);
+      padding: 0.65rem 1rem;
+      background: var(--tint);
+    }
+    details { border-block-start: 1px solid var(--rule); }
+    summary { cursor: pointer; font-weight: 600; padding-block: 0.5rem; }
+    .map, .diagram {
+      border: 1px solid var(--rule);
+      padding: clamp(0.75rem, 4vw, 1.25rem);
+      background: var(--panel);
+    }
+    .map { margin-block-start: 1.75rem; }
+    .choices, .map ol, .diagram ol, .diagram ul {
+      margin-block: 0.5em 0;
+      padding-inline-start: 1.5em;
+    }
+    li { margin-block: 0.35em; }
+    .map .branches {
+      border-inline-start: 1px solid var(--rule);
+      margin-block-start: 0.5em;
+      padding-inline-start: 1.6em;
+    }
+    .step {
+      margin-block-start: 1.75rem;
+      border-block-start: 1px solid var(--rule);
+      padding-block-start: 1.25rem;
+    }
+    .source, .revision { color: var(--muted); font-size: 0.94rem; }
+    .next { margin-block-start: 0.9em; }
+    .diagram { margin: 1rem 0; }
+    .diagram figcaption { font-weight: 700; }
+    .timeline { border-inline-start: 1px solid var(--accent); }
+    .diagram .transitions {
+      list-style: none;
+      border-inline-start: 1px solid var(--accent);
+      margin-inline-start: 0.7em;
+      padding-inline-start: 1em;
+    }
+    .transitions li { position: relative; }
+    .transitions li::before {
+      content: "";
+      position: absolute;
+      inset-block-start: 0.8em;
+      inset-inline-start: -1em;
+      inline-size: 0.7em;
+      border-block-start: 1px solid var(--accent);
+    }
+    .state {
+      display: inline-block;
+      border: 1px solid var(--accent);
+      background: var(--tint);
+      padding: 0 0.35em;
+    }
   </style>
 </head>
 <body>
-  <!-- Fictional example. Replace all scenario text and source references. -->
+  <!-- Fictional example. Replace all scenario text and references, including the title, and verify every fragment link. -->
   <header>
     <h1>When a transfer submission times out</h1>
-    <p>Follow where the example service stores the transfer and what it knows after a timeout.</p>
-    <p><strong>Fictional example.</strong> Replace this with the lesson's revision and, if applicable, its verified comparison range.</p>
+    <p class="takeaway"><strong>Key idea:</strong> A timeout tells you no reply arrived in time. It does not tell you whether the provider accepted the transfer.</p>
   </header>
 
   <main>
+    <nav aria-label="Choose where to start">
+      <ul class="choices">
+        <li><a href="#map-heading">Start with the flow</a> — see the big picture first.</li>
+        <li><a href="#case">Start with a case</a> — work backward from a ledger record.</li>
+      </ul>
+    </nav>
+
     <nav class="map" aria-labelledby="map-heading">
-      <h2 id="map-heading">Transfer flow</h2>
-      <p>Follow stops 1 and 2, then choose the branch that matches the provider response.</p>
+      <h2 id="map-heading" tabindex="-1">Flow map</h2>
+      <figure class="diagram">
+        <figcaption>Who does what, in order</figcaption>
+        <ol class="timeline">
+          <li><strong>Handler</strong> creates a pending record in the ledger.</li>
+          <li><strong>Adapter</strong> sends the request to the provider.</li>
+          <li><strong>Handler</strong> updates the ledger when an acceptance reply arrives or the deadline passes without a reply.</li>
+        </ol>
+      </figure>
+      <p>Start at stop 1. At stop 2, choose a branch.</p>
       <ol>
-        <li><a href="#reserve">Reserve the transfer</a> — Ledger records a pending transfer.</li>
+        <li><a href="#reserve">Reserve the transfer</a></li>
         <li>
-          <a href="#submit">Submit to the provider</a> — Adapter sends the request.
+          <a href="#submit">Send the request</a>
           <ol class="branches" start="3">
-            <li><strong>Provider replies</strong> <a href="#confirm">Record acceptance</a> — Ledger stores the provider reference.</li>
-            <li><strong>No reply before timeout</strong> <a href="#timeout">Trace the timeout</a> — <span class="changed">Changed in this issue.</span></li>
+            <li>If an acceptance reply arrives: <a href="#confirm">Record acceptance</a></li>
+            <li>If no reply arrives in time: <a href="#timeout">Trace the timeout</a> <strong>(changed in this issue)</strong></li>
           </ol>
         </li>
       </ol>
     </nav>
 
-    <section aria-labelledby="reserve">
+    <section class="step" aria-labelledby="case">
+      <h2 id="case" tabindex="-1">Start with a case</h2>
+      <p><strong>Fictional observation:</strong> A transfer that was pending now shows <code>unknown</code>. The request log shows no provider reply before the deadline.</p>
+      <p>Follow the <strong>Case next</strong> links to trace which event set that state, what the handler was waiting for, and what it knew beforehand.</p>
+      <p class="next"><strong>Case next:</strong> <a href="#timeout">What set the state to unknown?</a></p>
+      <p><a href="#map-heading">Back to map</a></p>
+    </section>
+
+    <section class="step" aria-labelledby="reserve">
       <h2 id="reserve" tabindex="-1">1. Reserve the transfer</h2>
-      <p>The request handler creates a pending ledger record before calling the adapter.</p>
+      <p>When the transfer request arrives, the handler creates a pending ledger record before calling the adapter. At this point the provider has not received the request.</p>
       <p class="source"><strong>Code:</strong> <code>example/handler.py:20–28</code> · <code>reserve_transfer</code></p>
+      <p class="next"><strong>Flow next:</strong> <a href="#submit">2. Send the request</a></p>
+      <p><strong>Case next:</strong> <a href="#recap">What can the ledger tell you?</a></p>
+      <p><a href="#map-heading">Back to map</a></p>
     </section>
 
-    <section aria-labelledby="submit">
-      <h2 id="submit" tabindex="-1">2. Submit to the provider</h2>
-      <p>The adapter submits the request. A reply leads to stop 3; a timeout leads to stop 4.</p>
+    <section class="step" aria-labelledby="submit">
+      <h2 id="submit" tabindex="-1">2. Send the request</h2>
+      <p>After the ledger records the transfer, the adapter sends the request to the provider.</p>
+      <p><strong>Remember this:</strong> Sending the request and recording the outcome are separate steps.</p>
       <p class="source"><strong>Code:</strong> <code>example/provider.py:44–57</code> · <code>submit</code></p>
+      <figure class="diagram">
+        <figcaption>Ledger state machine: two submission outcomes</figcaption>
+        <p>The handler creates the record in <strong class="state">Pending</strong> before submission.</p>
+        <p><strong>Flow next:</strong> From Pending, follow the event that the handler sees:</p>
+        <ul class="transitions" role="list">
+          <li>On an acceptance reply, set <strong class="state">Accepted</strong>. <a href="#confirm">3. Record acceptance</a></li>
+          <li>On a deadline with no reply, set <strong class="state">Unknown</strong>. <a href="#timeout">4. Trace the timeout</a></li>
+        </ul>
+        <p>Unknown is not a rejection. Later reconciliation is outside this diagram.</p>
+      </figure>
+      <p><strong>Case next:</strong> <a href="#reserve">What did the handler record before sending?</a></p>
+      <p><a href="#map-heading">Back to map</a></p>
     </section>
 
-    <section aria-labelledby="confirm">
+    <section class="step" aria-labelledby="confirm">
       <h2 id="confirm" tabindex="-1">3. Record acceptance</h2>
-      <p>The ledger stores the returned reference. Acceptance does not mean settlement.</p>
+      <p>On an acceptance reply, the ledger stores the returned reference.</p>
+      <p><strong>Remember this:</strong> Acceptance does not mean settlement.</p>
       <p class="source"><strong>Code:</strong> <code>example/handler.py:36–41</code> · <code>record_acceptance</code></p>
+      <p class="next"><strong>Flow next:</strong> <a href="#recap">Recap</a>.</p>
+      <p><a href="#map-heading">Back to map</a></p>
     </section>
 
-    <section aria-labelledby="timeout">
-      <h2 id="timeout" tabindex="-1">4. Timeout branch</h2>
-      <p><strong>Optional prediction:</strong> The response is lost. What does the ledger record, and does the handler send a second request?</p>
+    <section class="step" aria-labelledby="timeout">
+      <h2 id="timeout" tabindex="-1">4. Trace the timeout</h2>
+      <p>When the reply deadline passes, the handler marks the transfer <code>unknown</code>.</p>
+      <p><strong>Remember this:</strong> The timeout path leaves resolution to reconciliation. It cannot infer whether the provider accepted the transfer.</p>
+      <p class="source"><strong>Code:</strong> <code>example/handler.py:52–61</code> · <code>handle_timeout</code></p>
+      <p><strong>Optional:</strong> If no reply arrives in time, does the handler send a second request?</p>
       <details>
-        <summary>Reveal the timeout behavior and evidence</summary>
-        <p><strong>Code:</strong> The handler marks the outcome unknown and leaves resolution to reconciliation. It does not send again on this path. See <code>example/handler.py:52–61</code> · <code>handle_timeout</code>.</p>
+        <summary>See whether the handler sends again</summary>
+        <p><strong>No.</strong> The timeout handler does not submit another request.</p>
         <p><strong>Test assertion:</strong> <code>example/test_transfer.py:71–93</code> · <code>test_lost_response</code> asserts one submission and an unknown state using a stub.</p>
-        <p><strong>Unverified:</strong> This example does not establish how a real provider exposes an accepted transfer in a later lookup.</p>
+        <p><strong>Unverified:</strong> The test does not establish how a real provider exposes an accepted transfer in a later lookup.</p>
       </details>
+      <p class="next"><strong>Flow next:</strong> <a href="#recap">Recap</a>.</p>
+      <p><strong>Case next:</strong> <a href="#submit">Which request was the handler waiting on?</a></p>
+      <p><a href="#map-heading">Back to map</a></p>
+    </section>
+
+    <section class="step" aria-labelledby="recap">
+      <h2 id="recap" tabindex="-1">Recap</h2>
+      <p>The ledger moves from pending to unknown when the handler gets no reply in time. That describes what the handler knows, not what the provider did.</p>
+      <p><strong>In your own words (optional):</strong> How would you explain the difference between unknown and rejected?</p>
+      <details>
+        <summary>See an example answer</summary>
+        <p>Unknown means the handler got no reply in time. Rejection would require evidence that the provider declined the transfer.</p>
+      </details>
+      <p>Coming back later? Rejoin where the branches split at <a href="#submit">stop 2: Send the request</a>.</p>
+      <p><a href="#map-heading">Back to map</a></p>
     </section>
   </main>
-
-  <footer>
-    <h2>Explain it back</h2>
-    <p>Why does a missing response not settle the question of whether the provider accepted the transfer?</p>
-    <p>Returning later? Start at <a href="#submit">stop 2: Submit to the provider</a>.</p>
+  <footer class="step">
+    <details class="revision">
+      <summary>Revision and comparison scope</summary>
+      <p>Fictional example. Replace with the full revision SHA and, if verified, the comparison range. State which references come from a different revision.</p>
+    </details>
   </footer>
 </body>
 </html>
