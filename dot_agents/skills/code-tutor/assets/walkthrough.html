@@ -121,7 +121,7 @@
 
       <section class="step">
         <h3>What set the state to Unknown?</h3>
-        <p>When the deadline passes without a reply, the handler marks the transfer <code>unknown</code>. It leaves the outcome for reconciliation to resolve later. This is the step that changed in the example issue.</p>
+        <p>When the deadline passes without a reply, the handler writes <code>unknown</code> to the ledger. This is the step that changed in the example issue.</p>
         <p class="source"><strong>Code:</strong> <code>example/handler.py:52–61</code> · <code>handle_timeout</code></p>
         <figure class="diagram">
           <figcaption>Ledger state machine: two submission outcomes</figcaption>
@@ -130,19 +130,16 @@
             <li>On a deadline with no reply, the handler sets <strong class="state">Unknown</strong>. The provider may still have accepted the transfer.</li>
             <li>On an acceptance reply, the handler sets <strong class="state">Accepted</strong>. This does not mean the transfer has settled.</li>
           </ul>
-          <p>Later reconciliation is outside this diagram.</p>
         </figure>
-        <details>
-          <summary>Compare the acceptance path</summary>
-          <p>When the reply confirms acceptance, the handler records acceptance and saves the provider’s reference.</p>
-          <p class="source"><strong>Code:</strong> <code>example/handler.py:36–41</code> · <code>record_acceptance</code></p>
-        </details>
+        <p><strong>Who can change this state?</strong> The request handler records the submission outcome. A reconciliation worker can update the same ledger record after a lookup. The retry rule depends on what that lookup proves.</p>
+        <p class="source"><strong>Code:</strong> <code>example/handler.py:36–41</code> · <code>record_acceptance</code>; <code>example/reconcile.py:18–45</code> · <code>resolve_unknown</code></p>
+        <p>This diagram ends at submission. It does not show settlement or later reconciliation transitions.</p>
         <p><strong>Optional prediction:</strong> Does the timeout handler send a second request?</p>
         <details>
           <summary>See whether the handler sends again</summary>
           <p><strong>No.</strong> The timeout handler does not submit another request.</p>
           <p><strong>Test assertion:</strong> <code>example/test_transfer.py:71–93</code> · <code>test_lost_response</code> asserts one submission and an unknown state using a stub.</p>
-          <p><strong>Unverified:</strong> The test does not establish how a real provider exposes an accepted transfer in a later lookup.</p>
+          <p>The test does not exercise the reconciliation worker or a real provider lookup.</p>
         </details>
       </section>
 
@@ -160,12 +157,17 @@
     </section>
 
     <section class="step" aria-labelledby="recap">
-      <h2 id="recap" tabindex="-1">Recap</h2>
-      <p>The ledger moves from pending to unknown when the handler gets no reply in time. That describes what the handler knows, not what the provider did.</p>
-      <p><strong>In your own words (optional):</strong> How would you explain the difference between unknown and rejected?</p>
+      <h2 id="recap" tabindex="-1">Before you specify the invariant</h2>
+      <ul>
+        <li><strong>What the code does.</strong> The timeout handler records <code>unknown</code> and does not resend. A stubbed test checks this handler, not what a worker does later.</li>
+        <li><strong>What the contract requires.</strong> Do not submit a second request for the same transfer intent while the first request's outcome is unknown. <span class="source">Fictional source: <code>example/transfer-policy.md:12</code>.</span></li>
+        <li><strong>What would break the rule.</strong> The provider accepts the first request but its reply is lost. A worker treats the timeout as a rejection and submits again without resolving the first outcome.</li>
+      </ul>
+      <p class="takeaway"><strong>Not ready to specify an automatic retry.</strong> The engineer still needs to decide when the worker can submit again. Verify which provider lookup result proves the first request was not accepted. The handler test cannot answer that.</p>
+      <p><strong>In your own words (optional):</strong> Why isn't a timeout enough to let the worker submit again?</p>
       <details>
         <summary>See an example answer</summary>
-        <p>Unknown means the handler got no reply in time. Rejection would require evidence that the provider declined the transfer.</p>
+        <p>A timeout means no reply arrived. The first request might already have been accepted, so a second request could create a duplicate transfer.</p>
       </details>
       <p><a href="#quick-path">Review the quick path</a> or <a href="#trace">resume at the outcome</a>.</p>
     </section>
