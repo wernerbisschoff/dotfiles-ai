@@ -7,31 +7,40 @@ _.file = ".env"
 [settings]
 experimental = true
 
+# Chezmoi tasks run on both POSIX shells and cmd.exe, which quote differently. `run`
+# uses the `quote` filter (POSIX single quotes); `run_windows` uses double quotes
+# because cmd.exe does not interpret single quotes and would pass the leading `'`
+# through, making chezmoi read the source path as a subcommand.
 [tasks.apply]
 description = "Apply chezmoi configuration and eligible installation scripts (optional targets)"
 run = "bash .chezmoitemplates/scripts/apply.sh"
 # Windows runs the .ps1 ports instead; .sh scripts are excluded by .chezmoiignore.
-run_windows = 'chezmoi -S {{config_root | quote}} apply'
+run_windows = 'chezmoi -S "{{config_root}}" apply'
 
 [tasks.add]
 description = "Track a new file into chezmoi (AI scope)"
 run = 'chezmoi -S {{config_root | quote}} add'
+run_windows = 'chezmoi -S "{{config_root}}" add'
 
 [tasks.diff]
 description = "Show chezmoi diff (AI scope)"
 run = 'chezmoi -S {{config_root | quote}} diff'
+run_windows = 'chezmoi -S "{{config_root}}" diff'
 
 [tasks.status]
 description = "Show chezmoi status (AI scope)"
 run = 'chezmoi -S {{config_root | quote}} status'
+run_windows = 'chezmoi -S "{{config_root}}" status'
 
 [tasks.edit]
 description = "Edit a chezmoi source file"
 run = 'chezmoi -S {{config_root | quote}} edit'
+run_windows = 'chezmoi -S "{{config_root}}" edit'
 
 [tasks.verify]
 description = "Verify chezmoi configuration"
 run = 'chezmoi -S {{config_root | quote}} verify'
+run_windows = 'chezmoi -S "{{config_root}}" verify'
 
 [tasks.test]
 description = "Test commit helper, Python plugin, deployment safeguards, and herdr state reporting"
