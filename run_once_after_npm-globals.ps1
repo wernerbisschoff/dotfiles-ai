@@ -7,7 +7,10 @@
     Content-tracked via run_once_after_: re-runs when this file changes.
     Every entry installs with `npm i -g <package>`.
 #>
-$ErrorActionPreference = 'Stop'
+# 'Continue', not 'Stop': these calls redirect native stderr with 2>&1, and 'Stop'
+# turns npm's progress lines into a terminating NativeCommandError. Exit codes
+# are checked explicitly below.
+$ErrorActionPreference = 'Continue'
 
 if (-not (Get-Command npm -ErrorAction SilentlyContinue)) {
     Write-Warning 'npm not available - skipping npm global installs'

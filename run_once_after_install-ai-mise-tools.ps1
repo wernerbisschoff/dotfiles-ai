@@ -9,7 +9,10 @@
     by `mise use -g`. This re-asserts the shims after an apply. Failures are
     warnings, not errors: a broken toolchain must not abort a config apply.
 #>
-$ErrorActionPreference = 'Stop'
+# 'Continue', not 'Stop': these calls redirect native stderr with 2>&1, and 'Stop'
+# turns mise's progress lines into a terminating NativeCommandError. Exit codes
+# are checked explicitly below.
+$ErrorActionPreference = 'Continue'
 
 if (-not (Get-Command mise -ErrorAction SilentlyContinue)) {
     Write-Output '[SKIP] mise not installed - skipping global AI tool registration'

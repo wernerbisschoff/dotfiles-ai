@@ -9,7 +9,10 @@
     use `libref add <url>`. Every entry is best-effort - a single failure only
     warns, so a flaky network cannot wedge the apply.
 #>
-$ErrorActionPreference = 'Stop'
+# 'Continue', not 'Stop': these calls redirect native stderr with 2>&1, and 'Stop'
+# turns libref's progress lines into a terminating NativeCommandError. Exit codes
+# are checked explicitly below.
+$ErrorActionPreference = 'Continue'
 
 if (-not (Get-Command libref -ErrorAction SilentlyContinue)) {
     Write-Warning 'libref CLI not installed - install with: npm i -g @wernerbisschoff/libref'
