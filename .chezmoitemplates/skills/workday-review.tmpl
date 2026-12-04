@@ -1,0 +1,81 @@
+---
+name: workday-review
+description: "Use when reviewing how agent work went — daily, weekly, or monthly handoff patterns from the local pi-timeline log, or when deciding what to change about how work is handed to agents."
+---
+
+# Review agent handoffs
+
+Read the local log, answer four questions, propose one change. The log records handoffs, not
+effort, and it is the only evidence this review is allowed to use.
+
+## 1. Pick the window
+
+```bash
+CLI="node ~/.pi/agent/extensions/pi-timeline/cli.mjs"
+$CLI status                                  # run first if labels look like proj:xxxxxx
+$CLI report --range day                      # today so far
+$CLI report --range week --date <a day in the week being reviewed>
+$CLI report --range month                    # calendar month
+$CLI report ... --project <name>             # one project
+```
+
+Use the current request to pick the window and project. Ask only when the window is genuinely
+ambiguous. Never widen a review to "all time" because a range is empty.
+
+If a range has no events the report says so: repeat that, name the range, and stop. An empty range
+is `unknown`, not zero, and never a reason to estimate from memory.
+
+## 2. Answer four questions, number attached
+
+Name the observation before the advice. Quote the figure the report printed; do not re-derive it and
+do not round without saying so.
+
+1. **How long until I came back?** `handoff` median and p90 from `runs`/`handoff` blocks. When p90 is
+   far above the median, a few runs were abandoned or lost track of — say which ones by start time.
+2. **Was I the bottleneck?** Compare `dialog` totals against `wall` totals across the window. A large
+   share means the agent waited on approvals rather than on work.
+3. **Did I interrupt instead of waiting?** `steers` and `queued` from `inputs`. Each is a brief that
+   changed mid-flight, and neither counts as a return.
+4. **Did anything die?** `incomplete` in the header, `aborted` on runs, `unpaired dialog(s)`.
+
+Close with one sentence on where wall time went: the `projects` rollup for week and month, the `by
+hour` block for a day. Report the pattern; do not grade it.
+
+## 3. Propose one change
+
+Pick the weakest of the four numbers and propose exactly one change to how work is handed to agents —
+a shorter brief, batching submissions, deciding approvals in advance, shorter runs, a separate
+project. State what the number should look like next week if it worked.
+
+One change. Not a list, not a programme, and no change at all is a valid answer when the numbers are
+still mostly unknown.
+
+## 4. Write the note
+
+For a completed window (yesterday, last week, last month), append to
+`~/.local/share/pi-timeline/reviews/<range>-<first-day>.md`, naming the file after the window's
+opening day (`week-2026-11-30.md`, `month-2026-12.md`, `day-2026-12-04.md`):
+
+```markdown
+## 2026-12-04 · week 2026-11-30…2026-12-06
+- median 8m · p90 34m to next input (n=6)
+- dialog 47m of 3h 10m wall
+- 4 steers, 2 queued
+- 1 incomplete run (Pi killed mid-run)
+- change: batch the four spec questions into the first brief
+```
+
+Create the directory if missing. `purge` leaves `reviews/` untouched. Skip the note for a live
+"how is today going" check — that is a glance, not a record. If the user keeps notes elsewhere
+(their vault is at `~/Documents/Obsidian Vault`), write there instead and say which path was used.
+
+## What not to say
+
+- No focus score, no "productive hours", no ranking days against each other, no blended number.
+- `outside observed dialogs` is wall time minus detected dialogs. It is not model compute time.
+- A gap after a settle may be reading, a break, another task, or the end of the day. Pi cannot tell
+  which. Never turn gaps into hours worked.
+- A killed Pi or a missing hook means **unknown**. Say which number is missing instead of defaulting
+  it to zero.
+- Delegated sessions are subagents, not your work: their runs never count toward your returns.
+- Steers and queued follow-ups are interruptions, not returns, and not a measure of diligence.
