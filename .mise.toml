@@ -43,8 +43,8 @@ run = 'chezmoi -S {{config_root | quote}} verify'
 run_windows = 'chezmoi -S "{{config_root}}" verify'
 
 [tasks.test]
-description = "Test commit helper, Python plugin, deployment safeguards, and herdr state reporting"
-run = "bash .chezmoitemplates/tests/commit-helper.sh && PYTHONDONTWRITEBYTECODE=1 python3 .chezmoitemplates/tests/plannotator-review.py && PYTHONDONTWRITEBYTECODE=1 python3 .chezmoitemplates/tests/deployment.py && node .chezmoitemplates/tests/herdr-subagent-busy.mjs"
+description = "Test commit helper, Python plugin, deployment safeguards, herdr state reporting, and pi-timeline capture/derivation"
+run = "bash .chezmoitemplates/tests/commit-helper.sh && PYTHONDONTWRITEBYTECODE=1 python3 .chezmoitemplates/tests/plannotator-review.py && PYTHONDONTWRITEBYTECODE=1 python3 .chezmoitemplates/tests/deployment.py && node .chezmoitemplates/tests/herdr-subagent-busy.mjs && node .chezmoitemplates/tests/pi-timeline.mjs && node .chezmoitemplates/tests/pi-timeline-report.mjs"
 
 [tasks.lint]
 description = "Lint shell scripts"
