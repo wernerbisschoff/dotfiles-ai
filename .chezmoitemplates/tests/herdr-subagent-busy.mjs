@@ -51,8 +51,9 @@ const states = () => requests.map((request) => request.params.state);
 
 process.env.HERDR_SOCKET_PATH = socketPath;
 process.env.HERDR_PANE_ID = "pane-1";
-// The test runner may itself be inside herdr-core; select each transport explicitly.
+// The test runner may itself be inside herdr-core or Rex; select each transport explicitly.
 delete process.env.HC_TERMINAL_ID;
+delete process.env.REX_BLOCK;
 delete process.env.PI_PROGRAM_STATUS;
 
 // Outside herdr the extension must stay inert: no socket, no traffic.
@@ -343,6 +344,48 @@ try {
   await flush();
   assert.deepEqual(states().slice(legacySocketMark), ["working"], "disabling OSC does not disable the Herdr socket API");
   assert.equal(osc.length, legacyOscMark, "legacy reporting respects the OSC opt-out");
+
+  process.env.HERDR_ENV = "0";
+  delete process.env.HC_TERMINAL_ID;
+  delete process.env.PI_PROGRAM_STATUS;
+  process.env.REX_BLOCK = "rex-test";
+  const { default: installRex } = await import(`${extension}?rex`);
+  const rex = harness();
+  installRex(rex.pi);
+  let parentIdle = true;
+  const ctx = { mode: "tui", isIdle: () => parentIdle };
+  await rex.fire("session_start", {}, ctx);
+  parentIdle = false;
+  await rex.fire("agent_start", {});
+  rex.emit("subagents:started", { id: "rex-a" });
+  rex.emit("subagents:started", { id: "rex-b" });
+  const rexMark = osc.length;
+  await flush();
+  assert.equal(osc.length, rexMark, "subagents leave status reporting to the active parent in Rex");
+  parentIdle = true;
+  await rex.fire("agent_settled", { aborted: false }, ctx);
+  await flush();
+  assert.deepEqual(coreStates().slice(rexMark), ["working"], "Rex stays working when only subagents are running");
+  const rexDone = "\x1b]7501;state=done:app=pi:msg=UmVwbHk=\x1b\\";
+  process.stdout.write(rexDone);
+  assert.equal(coreStates().at(-1), "working", "a late Pi report cannot mark the Rex pane done");
+  const oneLeftMark = osc.length;
+  rex.emit("subagents:completed", { id: "rex-a" });
+  await flush();
+  assert.equal(osc.length, oneLeftMark, "one remaining subagent keeps Rex working");
+  rex.emit("subagents:failed", { id: "rex-b" });
+  await flush();
+  assert.equal(osc.at(-1), rexDone, "the last subagent restores Pi's exact resting report in Rex");
+  await rex.fire("session_shutdown", {});
+
+  process.env.PI_PROGRAM_STATUS = "0";
+  const rexDisabled = harness();
+  (await import(`${extension}?rex-disabled`)).default(rexDisabled.pi);
+  await rexDisabled.fire("session_start", {}, ctx);
+  const rexDisabledMark = osc.length;
+  rexDisabled.emit("subagents:started", { id: "rex-disabled" });
+  await flush();
+  assert.equal(osc.length, rexDisabledMark, "Rex respects PI_PROGRAM_STATUS=0");
 } finally {
   process.stdout.write = write;
 }

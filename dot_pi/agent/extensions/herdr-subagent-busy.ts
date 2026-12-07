@@ -1,6 +1,6 @@
 // Reports top-level background subagent activity to Herdr's socket API and
-// herdr-core's OSC 7501 protocol. Parent work and input requests take precedence;
-// this companion only holds "working" while the parent is idle.
+// to Rex and herdr-core via OSC 7501. Parent work and input requests take
+// precedence; this companion only holds "working" while the parent is idle.
 // @ts-nocheck
 import net from "node:net";
 
@@ -12,9 +12,10 @@ const paneId = process.env.HERDR_PANE_ID;
 const source = "herdr:pi";
 
 const herdrEnabled = HERDR_ENV === "1" && Boolean(socketPath && paneId);
-const coreEnabled = Boolean(process.env.HC_TERMINAL_ID) && process.env.PI_PROGRAM_STATUS !== "0";
-const coreWorking = "\x1b]7501;state=working:app=pi\x1b\\";
-const coreResting = /^\x1b\]7501;state=(?:idle|done|error):app=pi(?::msg=[A-Za-z0-9+/=]+)?\x1b\\$/;
+const oscEnabled = Boolean(process.env.HC_TERMINAL_ID || process.env.REX_BLOCK)
+  && process.env.PI_PROGRAM_STATUS !== "0";
+const oscWorking = "\x1b]7501;state=working:app=pi\x1b\\";
+const oscResting = /^\x1b\]7501;state=(?:idle|done|error):app=pi(?::msg=[A-Za-z0-9+/=]+)?\x1b\\$/;
 
 // Herdr keeps the report with the highest seq per pane. The managed integration
 // stamps Date.now() * 1000 when it queues a report, so stamping ours at send
@@ -30,9 +31,9 @@ function nextSeq() {
 }
 
 function report(state, settledState = "idle", nativeRestingReport) {
-  if (coreEnabled) {
+  if (oscEnabled) {
     process.stdout.write(state === "working"
-      ? coreWorking
+      ? oscWorking
       : nativeRestingReport ?? `\x1b]7501;state=${settledState}:app=pi\x1b\\`);
   }
   if (!herdrEnabled) return;
@@ -59,7 +60,7 @@ function report(state, settledState = "idle", nativeRestingReport) {
 }
 
 export default function (pi) {
-  if (!herdrEnabled && !coreEnabled) {
+  if (!herdrEnabled && !oscEnabled) {
     return;
   }
 
@@ -89,14 +90,14 @@ export default function (pi) {
   // Pi writes its native status after awaiting every agent_settled handler.
   // A timer can run before that write. Only replace complete, standalone Pi
   // resting reports; pass through TUI output and native working/blocked/clear.
-  function interceptCoreStatus() {
+  function interceptOscStatus() {
     const write = process.stdout.write;
     function intercept(chunk, ...args) {
-      if (typeof chunk === "string" && coreResting.test(chunk)) {
+      if (typeof chunk === "string" && oscResting.test(chunk)) {
         if (canClaim()) {
           nativeRestingReport = chunk;
           claimed = true;
-          chunk = coreWorking;
+          chunk = oscWorking;
         } else {
           nativeRestingReport = undefined;
         }
@@ -138,7 +139,7 @@ export default function (pi) {
     tui = ctx?.mode === "tui";
     sessionContext = ctx;
     parentIdle = ctx?.isIdle?.() !== false;
-    if (tui && coreEnabled) stopIntercepting = interceptCoreStatus();
+    if (tui && oscEnabled) stopIntercepting = interceptOscStatus();
   });
 
   pi.on("session_shutdown", () => {
