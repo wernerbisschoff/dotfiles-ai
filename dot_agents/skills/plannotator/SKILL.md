@@ -5,8 +5,9 @@ description: Open a human decision or feedback review in Plannotator and handle 
 
 Follow the active approval policy. If a workflow runner owns the gate, use its workflow; do not open a second review.
 
-- Before opening the review, tell the human what stops until a decision, what to approve or comment on in Plannotator, and to report in chat if the review does not appear. Use a review tool when it explicitly returns the decision to the review owner. A browser launch or saved stdout is not a callback.
-- Otherwise run one of the following in a foreground, blocking tool call owned by the reviewing agent. Use no timeout if supported, otherwise at least 1800 seconds. Do not detach, end the turn while it waits, or cancel mid-review.
+- Before opening the review, tell the human what stops until a decision, what to approve or comment on in Plannotator, and to report in chat if the review does not appear. Keep the reviewed file and revision fixed while waiting.
+- In interactive Pi, use `plannotator_review` with `kind: "annotate"` for a local document or `kind: "patch"` for a static diff, and pass its `path`. The pane shows a URL and stays blocked until the review ends. In Rex, press Enter to open the URL on the client, or open it manually if Rex cannot. Opening the browser does not return a decision.
+- If the interactive tool is unavailable, use one of these commands in a foreground, blocking tool call owned by the reviewing agent. Use no timeout if supported, otherwise at least 1800 seconds. Do not detach, end the turn while it waits, or cancel mid-review.
 
   ```sh
   plannotator annotate <file> --gate --json
