@@ -3,6 +3,7 @@
 // disk. Drives the extension's handlers directly, so it runs in milliseconds
 // and needs no model call; the live hook proof is a separate smoke test.
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -14,6 +15,9 @@ const dataDir = mkdtempSync(path.join(tmpdir(), "pi-timeline-test-"));
 process.env.PI_TIMELINE_DIR = dataDir;
 process.env.PI_TIMELINE_HEARTBEAT_MS = "40";
 delete process.env.PI_TIMELINE;
+for (const marker of ["PI_TIMELINE_ROLE", "PI_SUBAGENT_CHILD", "PI_SUBAGENTS_HERDR_BRIDGE"]) {
+	delete process.env[marker];
+}
 
 const here = path.dirname(new URL(import.meta.url).pathname);
 const extensionDir = path.resolve(here, "../../dot_pi/agent/extensions/pi-timeline");
@@ -39,6 +43,8 @@ function context({ id, cwd, file, parent, idle = true }) {
 	// `idle` is read through a box so a test can flip it between events.
 	const state = { idle };
 	return {
+		cwd,
+		mode: "tui",
 		state,
 		sessionManager: {
 			getSessionId: () => id,
@@ -79,6 +85,7 @@ try {
 
 	const steer = first.find((event) => event.kind === "input" && event.delivery === "steer");
 	assert.equal(steer?.source, "interactive");
+	assert.equal(steer?.mode, "tui");
 	assert.equal(steer?.idle, false);
 
 	const settled = first.find((event) => event.kind === "agent_settled");
@@ -141,6 +148,18 @@ try {
 	assert.equal(ended?.kind, "session_end");
 	assert.equal(ended?.reason, "quit");
 
+	for (const [marker, value] of Object.entries({
+		PI_TIMELINE_ROLE: "background", PI_SUBAGENT_CHILD: "1", PI_SUBAGENTS_HERDR_BRIDGE: "1",
+	})) {
+		const worker = context({ id: marker, cwd });
+		process.env[marker] = value;
+		await fire("session_start", { reason: "startup" }, worker);
+		delete process.env[marker];
+		assert.equal(roleOf(marker)?.role, "delegated", `${marker} identifies even the first session in a process`);
+		assert.equal(roleOf(marker)?.roleSource, "worker-marker");
+		await fire("session_shutdown", { reason: "quit" }, worker);
+	}
+
 	// --- G: projects name themselves from the directory ---------------------
 	const repo = path.join(dataDir, "fakerepo");
 	mkdirSync(path.join(repo, ".git"), { recursive: true });
@@ -150,7 +169,29 @@ try {
 	const named = JSON.parse(readFileSync(path.join(dataDir, "projects.json"), "utf8"));
 	assert.equal(named[projectIdFor(deep)], "fakerepo", "the enclosing repo names the project");
 
-	// --- F: nothing sensitive survived --------------------------------------
+	// The same directory can host different branches during one Pi session.
+	const branchRepo = path.join(dataDir, "branch-repo");
+	mkdirSync(branchRepo);
+	const git = (...args) => execFileSync("git", args, { cwd: branchRepo, stdio: "ignore" });
+	git("init", "--quiet");
+	const branched = context({ id: "branch-test", cwd: branchRepo });
+	await fire("session_start", { reason: "startup" }, branched);
+	const branches = ["timeline-test/one", "timeline-test/two"];
+	for (const branch of branches) {
+		git("symbolic-ref", "HEAD", `refs/heads/${branch}`);
+		await fire("input", { source: "interactive" }, branched);
+		await fire("agent_start", {}, branched);
+		await fire("agent_settled", { aborted: false }, branched);
+	}
+	const starts = events().filter((e) => e.session === "branch-test" && e.kind === "agent_start");
+	assert.equal(starts[0].project, starts[1].project);
+	assert.match(starts[0].branch ?? "", /^[a-f0-9]{16}$/, "record a branch ID, not its name");
+	assert.notEqual(starts[0].branch, starts[1].branch, "sample the branch at every run start");
+	const cli = (...args) => execFileSync(process.execPath, [path.join(extensionDir, "cli.mjs"), ...args], { encoding: "utf8" });
+	assert.match(cli("report", "--range", "day"), /branch-repo \[timeline-test\/two\]/);
+	assert.match(cli("report", "--range", "month"), /branch-repo \[timeline-test\/one\]/);
+	assert.doesNotMatch(cli("export", "--format", "json", "--anonymous"), /timeline-test\//);
+
 	// --- F: nothing sensitive survived --------------------------------------
 	const raw = readdirSync(dataDir)
 		.filter((name) => /^\d{4}-\d{2}-\d{2}$/.test(name))
@@ -160,7 +201,7 @@ try {
 				.map((name) => readFileSync(path.join(dataDir, day, name), "utf8")),
 		)
 		.join("");
-	for (const secret of ["SYNTHETIC_PROMPT", "SYNTHETIC_STEER", "SYNTHETIC_DIALOG_TITLE", cwd, "fakerepo", ".jsonl"]) {
+	for (const secret of ["SYNTHETIC_PROMPT", "SYNTHETIC_STEER", "SYNTHETIC_DIALOG_TITLE", cwd, "fakerepo", ...branches, ".jsonl"]) {
 		assert.equal(raw.includes(secret), false, `log must not contain ${secret}`);
 	}
 

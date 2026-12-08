@@ -30,16 +30,18 @@ is `unknown`, not zero, and never a reason to estimate from memory.
 Name the observation before the advice. Quote the figure the report printed; do not re-derive it and
 do not round without saying so.
 
-1. **How long until I came back?** `handoff` median and p90 from `runs`/`handoff` blocks. When p90 is
-   far above the median, a few runs were abandoned or lost track of — say which ones by start time.
-2. **Was I the bottleneck?** Compare `dialog` totals against `wall` totals across the window. A large
-   share means the agent waited on approvals rather than on work.
+1. **How long until I came back?** Quote `handoff` median, p90, and `n`. One verified submission
+   closes at most one handoff, measured from the latest settle in the same session. A high p90
+   means longer gaps, not abandoned runs. Identify the runs by start time if the log supports it.
+2. **Was I the bottleneck?** Compare observed `dialog` time with total `wall` time in
+   `agent activity`. Wall time sums runs and can include overlaps; it is not time at the keyboard.
 3. **Did I interrupt instead of waiting?** `steers` and `queued` from `inputs`. Each is a brief that
    changed mid-flight, and neither counts as a return.
 4. **Did anything die?** `incomplete` in the header, `aborted` on runs, `unpaired dialog(s)`.
 
-Close with one sentence on where wall time went: the `projects` rollup for week and month, the `by
-hour` block for a day. Report the pattern; do not grade it.
+Close with one sentence on where agent wall time went: use `projects` for week and month,
+`by hour` for a day, and `branches` when available. Separate runs with observed interactive
+input, marked background workers, and runs with no confirmed input. Do not grade the pattern.
 
 ## 3. Propose one change
 
@@ -77,5 +79,7 @@ Create the directory if missing. `purge` leaves `reviews/` untouched. Skip the n
   which. Never turn gaps into hours worked.
 - A killed Pi or a missing hook means **unknown**. Say which number is missing instead of defaulting
   it to zero.
-- Delegated sessions are subagents, not your work: their runs never count toward your returns.
+- Only interactive TUI submissions in non-worker sessions count toward returns. Exclude API,
+  extension, headless, and unverified inputs. Older logs have no runtime mode: if the report lists
+  unverified inputs, say the input and handoff counts cover only the verified portion.
 - Steers and queued follow-ups are interruptions, not returns, and not a measure of diligence.

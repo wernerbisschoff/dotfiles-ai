@@ -103,6 +103,7 @@ function finishSession(group) {
 
 	const openDialogs = [];
 	let openRun;
+	let observedInput = false;
 	for (const event of events) {
 		const ts = timeOf(event.ts);
 		if (event.role === "delegated") session.role = "delegated";
@@ -118,16 +119,19 @@ function finishSession(group) {
 				break;
 			case "agent_start":
 				if (openRun) openRun.retries += 1;
-				else openRun = { start: ts, retries: 0 };
+				else openRun = { start: ts, retries: 0, branch: validBranchId(event.branch) };
 				break;
 			case "agent_settled":
 				session.runs.push({
 					start: openRun?.start ?? ts,
 					retries: openRun?.retries ?? 0,
+					branch: openRun?.branch,
+					activity: runActivity(session.role, observedInput),
 					settleTs: ts,
 					aborted: event.aborted === true,
 				});
 				openRun = undefined;
+				observedInput = false;
 				break;
 			case "dialog_start":
 				openDialogs.push(ts);
@@ -137,9 +141,12 @@ function finishSession(group) {
 				session.dialogs.push({ start: start ?? ts, end: ts, paired: start !== undefined });
 				break;
 			}
-			case "input":
-				session.inputs.push({ ts, delivery: event.delivery ?? "idle", source: event.source });
+			case "input": {
+				const input = { ts, delivery: event.delivery ?? "idle", source: event.source, mode: event.mode };
+				session.inputs.push(input);
+				if (isInteractiveInput(input)) observedInput = true;
 				break;
+			}
 			case "heartbeat":
 				session.heartbeats += 1;
 				break;
@@ -149,7 +156,7 @@ function finishSession(group) {
 	}
 
 	if (openRun) {
-		session.runs.push({ start: openRun.start, retries: openRun.retries, settleTs: undefined, aborted: false });
+		session.runs.push({ ...openRun, activity: runActivity(session.role, observedInput), aborted: false });
 	}
 	for (const start of openDialogs) session.dialogs.push({ start, end: undefined, paired: false });
 
@@ -173,18 +180,33 @@ function finishSession(group) {
 		run.outsideMs = Math.max(0, run.wallMs - run.dialogMs);
 	}
 
-	// Returns only apply to the human's sessions: a delegated session's next input
-	// is the runner feeding it, not the person coming back.
-	if (session.role === "user") {
-		for (const run of session.runs) {
-			if (run.incomplete) continue;
-			const next = session.inputs.find((input) => input.ts > run.settleTs);
-			if (!next) continue;
-			if (session.ended && next.ts > session.end) continue;
-			session.returns.push({ settleTs: run.settleTs, inputTs: next.ts, gapMs: next.ts - run.settleTs });
+	const inputs = interactiveInputs(session);
+	session.activity = runActivity(session.role, inputs.length > 0);
+	// Inputs and settles are chronological. Consume all prior settles but pair only the latest.
+	let runIndex = 0;
+	for (const input of inputs) {
+		if (!isSubmission(input)) continue;
+		const inputTs = input.ts;
+		if (session.ended && inputTs > session.end) break;
+		let settleTs;
+		while (runIndex < session.runs.length) {
+			const candidate = session.runs[runIndex].settleTs;
+			if (candidate === undefined || candidate >= inputTs) break;
+			settleTs = candidate;
+			runIndex += 1;
 		}
+		if (settleTs !== undefined) session.returns.push({ settleTs, inputTs, gapMs: inputTs - settleTs });
 	}
 	return session;
+}
+
+function validBranchId(value) {
+	return typeof value === "string" && /^[0-9a-f]{16}$/.test(value) ? value : undefined;
+}
+
+function runActivity(role, observedInput) {
+	if (role === "delegated") return "background";
+	return observedInput ? "interactive" : "unattributed";
 }
 
 function session0LastSeen(events) {
@@ -269,6 +291,7 @@ export function summarize(sessions, bounds, options = {}) {
 		runs,
 		totals: countTotals(inRange, runs),
 		byProject: rollupByProject(inRange, label),
+		byBranch: rollupByBranch(runs),
 		byDay: rollupByDay(inRange, bounds),
 		hours: hourlyBuckets(inRange, runs, bounds),
 	};
@@ -277,12 +300,13 @@ export function summarize(sessions, bounds, options = {}) {
 function countTotals(inRange, runs) {
 	const totals = {
 		sessions: inRange.length,
-		humanSessions: inRange.filter((session) => session.role === "user").length,
+		humanSessions: inRange.filter((session) => session.activity === "interactive").length,
 		delegatedSessions: inRange.filter((session) => session.role === "delegated").length,
 		runs: runs.length,
 		completeRuns: runs.filter((run) => !run.incomplete).length,
 		incompleteRuns: runs.filter((run) => run.incomplete).length,
 		abortedRuns: runs.filter((run) => run.aborted).length,
+		runActivity: countRunActivity(runs),
 		wallMs: runs.reduce((sum, run) => sum + (run.wallMs ?? 0), 0),
 		dialogMs: runs.reduce((sum, run) => sum + (run.dialogMs ?? 0), 0),
 		outsideMs: runs.reduce((sum, run) => sum + (run.outsideMs ?? 0), 0),
@@ -293,14 +317,18 @@ function countTotals(inRange, runs) {
 		submits: 0,
 		steers: 0,
 		queued: 0,
+		unverifiedInputs: 0,
 		returns: [],
 	};
 	for (const session of inRange) {
-		if (session.role !== "user") continue;
-		for (const input of session.inputs) {
+		for (const input of interactiveInputs(session)) {
 			if (input.delivery === "steer") totals.steers += 1;
 			else if (input.delivery === "followUp") totals.queued += 1;
 			else totals.submits += 1;
+		}
+		if (session.role !== "delegated") {
+			// Old logs have the input source but cannot distinguish TUI from print mode.
+			totals.unverifiedInputs += session.inputs.filter((input) => input.source === "interactive" && input.mode === undefined).length;
 		}
 		totals.returns.push(...session.returns);
 	}
@@ -309,7 +337,45 @@ function countTotals(inRange, runs) {
 }
 
 function isSubmission(input) {
-	return input.delivery !== "steer" && input.delivery !== "followUp";
+	return input.delivery === "idle";
+}
+
+function isInteractiveInput(input) {
+	return input.source === "interactive" && input.mode === "tui";
+}
+
+function interactiveInputs(session) {
+	return session.role === "delegated" ? [] : session.inputs.filter(isInteractiveInput);
+}
+
+function countRunActivity(runs) {
+	const totals = {
+		interactive: { runs: 0, completeRuns: 0, wallMs: 0 },
+		background: { runs: 0, completeRuns: 0, wallMs: 0 },
+		unattributed: { runs: 0, completeRuns: 0, wallMs: 0 },
+	};
+	for (const run of runs) {
+		const entry = totals[run.activity];
+		entry.runs += 1;
+		if (run.incomplete) continue;
+		entry.completeRuns += 1;
+		entry.wallMs += run.wallMs;
+	}
+	return totals;
+}
+
+function rollupByBranch(runs) {
+	const groups = new Map();
+	for (const run of runs) {
+		if (!run.branch) continue;
+		const project = run.session.project;
+		const key = `${project}:${run.branch}`;
+		if (!groups.has(key)) groups.set(key, { project, branch: run.branch, runs: [] });
+		groups.get(key).runs.push(run);
+	}
+	return [...groups.values()].map(({ project, branch, runs }) => ({
+		project, branch, runActivity: countRunActivity(runs),
+	}));
 }
 
 function rollupByProject(inRange, label) {
@@ -331,10 +397,8 @@ function rollupByProject(inRange, label) {
 			entry.wallMs += run.wallMs ?? 0;
 			entry.dialogMs += run.dialogMs ?? 0;
 		}
-		if (session.role === "user") {
-			entry.submits += session.inputs.filter(isSubmission).length;
-			entry.returns.push(...session.returns.map((entry) => entry.gapMs));
-		}
+		entry.submits += interactiveInputs(session).filter(isSubmission).length;
+		entry.returns.push(...session.returns.map((entry) => entry.gapMs));
 		byProject.set(name, entry);
 	}
 	for (const entry of byProject.values()) entry.returnStats = stats(entry.returns);
@@ -353,10 +417,7 @@ function rollupByDay(inRange, bounds) {
 			runs: dayRuns.length,
 			wallMs: sum((run) => run.wallMs),
 			dialogMs: sum((run) => run.dialogMs),
-			submits: daySessions
-				.filter((session) => session.role === "user")
-				.flatMap((session) => session.inputs)
-				.filter(isSubmission).length,
+			submits: daySessions.flatMap(interactiveInputs).filter(isSubmission).length,
 			returns: daySessions.flatMap((session) => session.returns).map((entry) => entry.gapMs),
 		};
 	});
@@ -392,8 +453,7 @@ function hourlyBuckets(inRange, runs, bounds) {
 		});
 	}
 	for (const session of inRange) {
-		if (session.role !== "user") continue;
-		for (const input of session.inputs) {
+		for (const input of interactiveInputs(session)) {
 			if (!isSubmission(input) || input.ts < bounds.from || input.ts >= bounds.to) continue;
 			hours[new Date(input.ts).getHours()].submits += 1;
 		}
@@ -415,6 +475,7 @@ export function sessionRows(sessions, bounds, options = {}) {
 			const complete = runs.filter((run) => !run.incomplete);
 			const wallMs = complete.reduce((sum, run) => sum + run.wallMs, 0);
 			const dialogMs = complete.reduce((sum, run) => sum + run.dialogMs, 0);
+			const inputs = interactiveInputs(session);
 			const lastReturn = session.returns.at(-1);
 			return {
 				day: localDay(session.start),
@@ -429,9 +490,9 @@ export function sessionRows(sessions, bounds, options = {}) {
 				wall_minutes: round(wallMs),
 				dialog_minutes: round(dialogMs),
 				outside_dialog_minutes: round(wallMs - dialogMs),
-				submits: session.inputs.filter((input) => input.delivery === "idle").length,
-				steers: session.inputs.filter((input) => input.delivery === "steer").length,
-				queued: session.inputs.filter((input) => input.delivery === "followUp").length,
+				submits: inputs.filter(isSubmission).length,
+				steers: inputs.filter((input) => input.delivery === "steer").length,
+				queued: inputs.filter((input) => input.delivery === "followUp").length,
 				next_input_minutes: lastReturn ? round(lastReturn.gapMs) : "",
 				session_id: session.session,
 				device: session.device,

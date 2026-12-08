@@ -20,6 +20,7 @@ import {
 	DISABLED_FILE,
 	PROJECTS_FILE,
 	REVIEWS_DIR,
+	branchLabel,
 	captureEnabled,
 	dayDir,
 	loadIdentity,
@@ -220,10 +221,11 @@ function sessionLine(session) {
 	const wall = complete.reduce((sum, run) => sum + run.wallMs, 0);
 	const dialog = complete.reduce((sum, run) => sum + run.dialogMs, 0);
 	const back = session.returns.at(-1);
+	const role = session.activity === "unattributed" ? "unclassified" : session.activity;
 	const head = [
 		`${clock(session.start)}–${clock(session.end)}`,
 		projectLabel(session.project).padEnd(18),
-		session.role.padEnd(9),
+		role.padEnd(12),
 	];
 	const parts = [];
 	if (session.role === "delegated") {
@@ -246,26 +248,56 @@ function handoffLine(model) {
 	return `  n=${returnStats.n}  median ${formatDuration(returnStats.median)}  p90 ${formatDuration(returnStats.p90)}`;
 }
 
+const ACTIVITY_LABEL = {
+	interactive: "interactive input observed",
+	background: "background worker",
+	unattributed: "no interactive input observed",
+};
+
+function activityLine(runActivity) {
+	return Object.entries(runActivity).map(([key, entry]) =>
+		`${ACTIVITY_LABEL[key]}: ${entry.runs} run(s), ${entry.completeRuns ? formatDuration(entry.wallMs) : "—"}`,
+	).join(" · ");
+}
+
+function appendActivity(lines, model) {
+	const { totals, byBranch } = model;
+	lines.push("", "inputs · interactive TUI only");
+	lines.push(`  ${totals.submits} submitted · ${totals.steers} steer · ${totals.queued} queued (steer/queued are not returns)`);
+	if (totals.unverifiedInputs > 0) {
+		lines.push(`  ${totals.unverifiedInputs} older input(s) without a runtime mode; excluded from input and handoff counts`);
+	}
+	lines.push("", "agent activity · elapsed time across runs, not time at keyboard");
+	lines.push(`  ${totals.completeRuns ? formatDuration(totals.wallMs) : "—"} wall · ${totals.completeRuns ? formatDuration(totals.dialogMs) : "—"} observed dialogs`);
+	lines.push(`  ${activityLine(totals.runActivity)}`);
+	if (byBranch.length === 0) return;
+	lines.push("", "branches · runs with a Git branch recorded at start");
+	for (const entry of byBranch) {
+		lines.push(`  ${projectLabel(entry.project)} [${branchLabel(entry.branch)}] · ${activityLine(entry.runActivity)}`);
+	}
+}
+
 function renderDay(model) {
 	const { bounds, totals } = model;
 	const lines = [
 		`pi-timeline · ${bounds.label} (${weekday(bounds.label)}) · capture ${captureEnabled() ? "on" : "off"}`,
-		`${totals.sessions} session(s) · ${model.byProject.length} project(s) · ${totals.runs} run(s) · ${totals.dialogsUnpaired} unpaired dialog(s)`,
+		`${totals.sessions} session(s) · ${model.byProject.length} project(s) · ${totals.runs} run(s) · ${totals.incompleteRuns} incomplete · ${totals.abortedRuns} aborted · ${totals.dialogsUnpaired} unpaired dialog(s)`,
 	];
 	if (totals.sessions === 0) return [...lines, "", "  nothing captured in this range"].join("\n");
 
 	lines.push("", "sessions");
 	for (const session of model.inRange) lines.push(sessionLine(session));
 
-	lines.push("", "runs · wall time excludes dialog wait");
+	lines.push("", "runs · wall time includes observed dialog wait");
 	// Chronological across sessions: two terminals in one project otherwise produce
 	// an order that matches neither the log nor the day.
 	for (const run of [...model.runs].sort((a, b) => a.start - b.start)) {
-		const name = projectLabel(run.session.project).padEnd(18);
-		const who = run.session.role === "delegated" ? " child" : "";
+		const branch = run.branch ? ` [${branchLabel(run.branch)}]` : "";
+		const name = `${projectLabel(run.session.project)}${branch}`;
+		const activity = ACTIVITY_LABEL[run.activity];
 		const slot = (run.incomplete ? `${clock(run.start)}–…` : `${clock(run.start)}–${clock(run.end)}`).padEnd(13);
 		if (run.incomplete) {
-			lines.push(`  ${slot}${name}${who} incomplete (last seen ${clock(run.lastSeen)})`);
+			lines.push(`  ${slot}${name} · ${activity} · incomplete (last seen ${clock(run.lastSeen)})`);
 			continue;
 		}
 		const parts = [`${formatDuration(run.wallMs)} wall`];
@@ -273,11 +305,10 @@ function renderDay(model) {
 		parts.push(`${formatDuration(run.outsideMs)} outside observed dialogs`);
 		if (run.aborted) parts.push("aborted");
 		if (run.retries > 0) parts.push(`${run.retries} retr${run.retries === 1 ? "y" : "ies"}`);
-		lines.push(`  ${slot}${name}${who} ${parts.join(" · ")}`);
+		lines.push(`  ${slot}${name} · ${activity} · ${parts.join(" · ")}`);
 	}
-	lines.push("", "inputs");
-	lines.push(`  ${totals.submits} submitted · ${totals.steers} steer · ${totals.queued} queued (steer/queued are not returns)`);
-	lines.push("", "handoff · settle → next input, same session");
+	appendActivity(lines, model);
+	lines.push("", "handoff · latest settle → next verified submission, same session");
 	lines.push(handoffLine(model));
 
 	const active = model.hours.filter((hour) => hour.submits || hour.runMs || hour.dialogMs);
@@ -298,7 +329,7 @@ function renderRange(model) {
 	const { bounds, totals } = model;
 	const lines = [
 		`pi-timeline · ${bounds.label} · ${bounds.range} · capture ${captureEnabled() ? "on" : "off"}`,
-		`${totals.sessions} session(s) · ${model.byProject.length} project(s) · ${totals.runs} run(s) · ${totals.abortedRuns} aborted · ${totals.incompleteRuns} incomplete`,
+		`${totals.sessions} session(s) · ${model.byProject.length} project(s) · ${totals.runs} run(s) · ${totals.abortedRuns} aborted · ${totals.incompleteRuns} incomplete · ${totals.dialogsUnpaired} unpaired dialog(s)`,
 	];
 	if (totals.sessions === 0) return [...lines, "", "  nothing captured in this range"].join("\n");
 	lines.push("", "day     sess  runs     wall   dialog  submits  handoff");
@@ -310,11 +341,11 @@ function renderRange(model) {
 			`${day.day.slice(5).padEnd(7)} ${String(day.sessions).padStart(4)}  ${String(day.runs).padStart(4)}  ${(day.wallMs > 0 ? formatDuration(day.wallMs) : "—").padStart(7)}  ${(day.dialogMs > 0 ? formatDuration(day.dialogMs) : "—").padStart(6)}  ${String(day.submits).padStart(7)}  ${handoff}`,
 		);
 	}
-
-	lines.push("", "handoff · settle → next input, same session");
+	appendActivity(lines, model);
+	lines.push("", "handoff · latest settle → next verified submission, same session");
 	lines.push(handoffLine(model));
 
-	lines.push("", "projects · wall time excludes dialog wait");
+	lines.push("", "projects · wall time includes observed dialog wait");
 	for (const entry of model.byProject) {
 		// A project with only unsettled runs has no wall time at all: dash, not zero.
 		const wall = (entry.wallMs > 0 ? formatDuration(entry.wallMs) : "—").padStart(7);
@@ -331,8 +362,8 @@ function renderRange(model) {
 function report(args) {
 	const scope = buildScope(args);
 	if (scope.json) {
-		const { bounds, totals, byProject, byDay, hours, runs } = scope.model;
-		console.log(JSON.stringify({ bounds, totals, byProject, byDay, hours, runs }, null, 2));
+		const { bounds, totals, byProject, byBranch, byDay, hours, runs } = scope.model;
+		console.log(JSON.stringify({ bounds, totals, byProject, byBranch, byDay, hours, runs }, null, 2));
 		return;
 	}
 	console.log(scope.range === "day" ? renderDay(scope.model) : renderRange(scope.model));

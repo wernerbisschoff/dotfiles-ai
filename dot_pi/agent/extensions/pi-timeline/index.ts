@@ -7,10 +7,10 @@
  * timestamp. Prompt text, replies, tool arguments, file paths, dialog titles,
  * hostnames, and session file paths are never written.
  *
- * Sections are classified as `user` (the Pi you are typing into) or
- * `delegated` (a subagent, mention clone, or cross-extension spawn created
- * inside the same process). See classifyRole() for why the header's
- * `parentSession` cannot decide that on its own.
+ * Background workers launch with PI_TIMELINE_ROLE=background. pi-subagents
+ * launch markers also work. Human activity requires interactive input in the
+ * TUI. Branch IDs are captured at run start; readable branch names stay in a
+ * separate local label directory.
  *
  * Install:  chezmoi renders this directory to ~/.pi/agent/extensions/pi-timeline/
  * Verify:   `/timeline` in Pi, or `node ~/.pi/agent/extensions/pi-timeline/cli.mjs status`
@@ -33,6 +33,7 @@ import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-a
 import {
 	DATA_DIR,
 	HEARTBEAT_MS,
+	branchIdFor,
 	captureEnabled,
 	loadIdentity,
 	projectIdFor,
@@ -61,14 +62,15 @@ type SessionRecord = {
  * contrast, is always created while another session is still live in this
  * process, and Pi's TUI never runs two user sessions at once.
  *
- * The remaining gap is a spawn in a separate process (another `pi`, a BuildBard
- * worker): it looks exactly like a fresh user terminal, so it stays `user`
- * until that producer carries an explicit marker.
+ * A separate worker process otherwise looks like a fresh terminal. The
+ * explicit launcher marker takes precedence over the session heuristics.
  */
 function classifyRole(input: {
+	background: boolean;
 	replacementPending: boolean;
 	liveSessions: number;
 }): { role: Role; source: string } {
+	if (input.background) return { role: "delegated", source: "worker-marker" };
 	if (input.replacementPending) return { role: "user", source: "replacement" };
 	if (input.liveSessions > 0) return { role: "delegated", source: "concurrent" };
 	return { role: "user", source: "first-in-process" };
@@ -129,6 +131,9 @@ function recordFor(ctx: ExtensionContext): SessionRecord | undefined {
 		? [...sessions.values()].find((session) => session.file === parentFile)?.id
 		: undefined;
 	const { role, source } = classifyRole({
+		background: process.env.PI_TIMELINE_ROLE === "background"
+			|| process.env.PI_SUBAGENT_CHILD === "1"
+			|| process.env.PI_SUBAGENTS_HERDR_BRIDGE === "1",
 		replacementPending,
 		liveSessions: sessions.size,
 	});
@@ -208,6 +213,7 @@ export default function piTimeline(pi: ExtensionAPI): void {
 		safe((event, ctx) => {
 			emit(ctx, "input", {
 				source: event.source,
+				mode: ctx.mode,
 				// `undefined` means idle, "steer" interrupts a stream, "followUp" queues.
 				delivery: event.streamingBehavior ?? "idle",
 				idle: ctx.isIdle?.() ?? null,
@@ -215,7 +221,10 @@ export default function piTimeline(pi: ExtensionAPI): void {
 		}),
 	);
 
-	pi.on("agent_start", safe((_event, ctx) => emit(ctx, "agent_start")));
+	pi.on("agent_start", safe((_event, ctx) => {
+		if (!captureEnabled()) return;
+		emit(ctx, "agent_start", { branch: branchIdFor(ctx.cwd) });
+	}));
 	pi.on("agent_end", safe((_event, ctx) => emit(ctx, "agent_end")));
 	pi.on(
 		"agent_settled",

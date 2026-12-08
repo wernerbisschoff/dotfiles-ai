@@ -35,6 +35,7 @@ function event(kind, ts, session, extra = {}) {
 		session,
 		project: extra.project ?? P1,
 		role: extra.role ?? "user",
+		...(extra.source === "interactive" ? { mode: "tui" } : {}),
 		...extra,
 	};
 }
@@ -170,7 +171,7 @@ assert.equal(model.totals.submits, 7, "u1 x2, u2, u3, u4, p2, s1: delegated and 
 assert.equal(model.totals.steers, 1);
 assert.equal(model.totals.queued, 1);
 assert.equal(model.totals.delegatedSessions, 1);
-assert.equal(model.totals.humanSessions, sessions.length - 1);
+assert.equal(model.totals.humanSessions, 6, "sessions without an observed interactive input are not counted as human");
 assert.equal(model.totals.abortedRuns, 1);
 assert.equal(model.totals.incompleteRuns, 1);
 assert.equal(model.totals.dialogsUnpaired, 0);
@@ -212,5 +213,58 @@ const week = rangeBounds("week", "2026-12-04");
 assert.equal(week.days.length, 7);
 assert.equal(new Date(`${week.days[0]}T12:00:00`).getDay(), 1, "week starts on Monday");
 assert.ok(week.days.includes("2026-12-04"));
+
+
+const evidence = [
+	event("input", at(4, 16, 0), "mixed", { source: "interactive", delivery: "idle" }),
+	event("agent_start", at(4, 16, 1), "mixed", { branch: "1111111111111111" }),
+	event("agent_start", at(4, 16, 2), "mixed", { branch: "2222222222222222" }), // continuation
+	event("agent_settled", at(4, 16, 3), "mixed"),
+	event("input", at(4, 16, 4), "mixed", { source: "rpc", delivery: "idle" }),
+	event("input", at(4, 16, 4, 1), "mixed", { source: "interactive", mode: "print", delivery: "idle" }),
+	event("input", at(4, 16, 4, 2), "mixed", { source: "interactive", mode: undefined, delivery: "idle" }),
+	event("agent_start", at(4, 16, 4), "mixed", { branch: "2222222222222222" }),
+	event("input", at(4, 16, 5), "mixed", { source: "extension", delivery: "steer" }),
+	event("agent_settled", at(4, 16, 6), "mixed"),
+	event("input", at(4, 16, 7), "mixed", { source: "interactive", delivery: "followUp" }),
+	event("input", at(4, 16, 8), "mixed", { delivery: "idle" }),
+	event("input", at(4, 16, 9), "mixed", { source: "interactive", delivery: "idle" }),
+];
+const activitySessions = buildSessions([...evidence, ...delegated]);
+const activity = summarize(activitySessions, bounds);
+assert.equal(activity.totals.submits, 2, "API, extension, unknown and delegated inputs do not count as human submissions");
+assert.equal(activity.totals.steers, 0);
+assert.equal(activity.totals.queued, 1);
+assert.equal(activity.totals.unverifiedInputs, 1, "legacy inputs without a runtime mode are reported separately");
+assert.equal(activity.hours[16].submits, 2);
+assert.equal(activity.byProject[0].submits, 2);
+assert.equal(activity.byDay[0].submits, 2);
+assert.deepEqual(activity.totals.returns, [{
+	settleTs: Date.parse(at(4, 16, 6)),
+	inputTs: Date.parse(at(4, 16, 9)),
+	gapMs: 3 * 60_000,
+}], "a verified idle submission counts once, from the latest settle in its own session");
+assert.equal(activity.hours[16].returns, 1, "the hour counts one return, not one per preceding settle");
+assert.deepEqual(activity.runs.map((r) => [r.activity, r.branch]), [
+	["background", undefined], ["interactive", "1111111111111111"], ["unattributed", "2222222222222222"],
+], "attribute work at the first start without mistaking automated input for interaction");
+assert.equal(activity.totals.runActivity.interactive.wallMs, 120_000);
+assert.equal(activity.totals.runActivity.background.runs, 1);
+assert.equal(activity.totals.runActivity.unattributed.runs, 1);
+assert.equal(activity.byBranch.length, 2);
+const activityRows = sessionRows(activitySessions, bounds);
+assert.equal(activityRows.find((row) => row.session_id === "mixed").submits, 2);
+assert.equal(activityRows.find((row) => row.session_id === "d1").submits, 0);
+
+const [repeated] = buildSessions([
+	...evidence,
+	event("input", at(4, 16, 10), "mixed", { source: "interactive", delivery: "idle" }),
+	event("agent_start", at(4, 16, 11), "mixed"),
+	event("agent_settled", at(4, 16, 12), "mixed"),
+	event("input", at(4, 16, 13), "mixed", { source: "interactive", delivery: "idle" }),
+]);
+assert.deepEqual(repeated.returns.map(({ inputTs }) => inputTs), [
+	Date.parse(at(4, 16, 9)), Date.parse(at(4, 16, 13)),
+], "a later submission needs a new settle to count as another return");
 
 console.log(`pi-timeline report: ${sessions.length} sessions, ${model.runs.length} runs verified`);

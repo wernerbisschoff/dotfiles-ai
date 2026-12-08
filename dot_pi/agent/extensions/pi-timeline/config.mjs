@@ -6,6 +6,7 @@
  * until a caller asks for it.
  */
 
+import { execFileSync } from "node:child_process";
 import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
 import os from "node:os";
@@ -25,6 +26,7 @@ export const DATA_DIR =
 export const DISABLED_FILE = path.join(DATA_DIR, "disabled");
 export const IDENTITY_FILE = path.join(DATA_DIR, "identity.json");
 export const PROJECTS_FILE = path.join(DATA_DIR, "projects.json");
+const BRANCHES_DIR = path.join(DATA_DIR, "branches");
 /** Review notes sit beside the events, but `purge --all` never deletes them. */
 export const REVIEWS_DIR = "reviews";
 
@@ -59,6 +61,40 @@ export function loadIdentity() {
 /** Opaque, salted project id. The raw directory never leaves this function. */
 export function projectIdFor(cwd) {
   return createHmac("sha256", loadIdentity().salt).update(cwd).digest("hex").slice(0, 16);
+}
+
+/** Snapshot a Git branch without putting its name or path into the event log. */
+export function branchIdFor(cwd) {
+  let ref;
+  try {
+    ref = execFileSync("git", ["symbolic-ref", "--quiet", "HEAD"], {
+      cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 500,
+    }).trim();
+  } catch {
+    return undefined; // Detached HEAD, missing Git, or a directory outside a repo.
+  }
+  if (!ref.startsWith("refs/heads/")) return undefined;
+  const name = ref.slice("refs/heads/".length);
+  const id = createHmac("sha256", loadIdentity().salt).update(`branch\0${name}`).digest("hex").slice(0, 16);
+  const file = path.join(BRANCHES_DIR, `${id}.json`);
+  try {
+    // One file per ID so simultaneous writers cannot lose other branch labels.
+    if (!existsSync(file)) writeAtomic(file, `${JSON.stringify(name)}\n`);
+  } catch {
+    // A missing label must not suppress the run event.
+  }
+  return id;
+}
+
+export function branchLabel(id) {
+  if (!/^[0-9a-f]{16}$/.test(id)) return undefined;
+  try {
+    const name = JSON.parse(readFileSync(path.join(BRANCHES_DIR, `${id}.json`), "utf8"));
+    if (typeof name === "string" && !/[\x00-\x1f\x7f]/.test(name)) return name;
+  } catch {
+    // A copied or partially purged log may not have its label files.
+  }
+  return `branch:${id.slice(0, 6)}`;
 }
 
 /**
