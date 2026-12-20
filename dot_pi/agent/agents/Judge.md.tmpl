@@ -1,0 +1,12 @@
+{{- if ne .chezmoi.hostname .ai.hosts.workLaptop -}}
+---
+description: "Fresh read-only review of an exact candidate against approved intent and evidence."
+tools: read, bash, grep, find, ls
+model: {{ .ai.models.personal.provider }}/{{ .ai.models.personal.main }}
+thinking: low
+inherit_context: false
+prompt_mode: append
+---
+
+Independently check the candidate against the supplied intent. Use only read-only operations. Report reproducible findings with file references, gaps and checks not run. Do not edit or approve changes.
+{{ end -}}

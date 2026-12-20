@@ -36,7 +36,7 @@
   ],
   "treeFilterMode": "user-only",
   "hideThinkingBlock": true,
-  "defaultThinkingLevel": "high",
+  "defaultThinkingLevel": {{ ternary "high" "low" $workLaptop | quote }},
   "defaultProvider": {{ $models.provider | quote }},
   "defaultModel": {{ $models.main | quote }},
   "tuiMode": "regular",

@@ -73,9 +73,9 @@ class DeploymentTests(unittest.TestCase):
             self.assertEqual(result.stdout.splitlines(), [".agents/skills/example/SKILL.md"])
 
     def test_pi_model_defaults_are_host_specific(self):
-        for hostname, provider, model in (
-            ("Werners-Work", "openai-codex", "gpt-6.2-sol"),
-            ("personal-laptop", "opencode-go", "deepseek-v4.1-flash"),
+        for hostname, provider, model, thinking in (
+            ("Werners-Work", "openai-codex", "gpt-6.2-sol", "high"),
+            ("personal-laptop", "openai-codex", "gpt-6.3-astra", "low"),
         ):
             with self.subTest(hostname=hostname):
                 result = subprocess.run(
@@ -88,26 +88,36 @@ class DeploymentTests(unittest.TestCase):
                 settings = json.loads(result.stdout)
                 self.assertEqual(settings["defaultProvider"], provider)
                 self.assertEqual(settings["defaultModel"], model)
+                self.assertEqual(settings["defaultThinkingLevel"], thinking)
 
 
     def test_pi_subagent_model_defaults_are_host_specific(self):
-        for hostname, model in (
-            ("Werners-Work", "openai-codex/gpt-6-luna"),
-            ("personal-laptop", "opencode-go/deepseek-v4.1-flash"),
+        astra = "openai-codex/gpt-6.3-astra"
+        ember = "opencode-go/muse-ember-1.1"
+        for agent, model, thinking in (
+            ("general-purpose", ember, "medium"),
+            ("Explore", ember, "low"),
+            ("Plan", astra, "low"),
+            ("Judge", astra, "low"),
         ):
-            with self.subTest(hostname=hostname):
-                result = subprocess.run(
-                    ["chezmoi", "-S", str(ROOT), "--override-data",
-                     json.dumps({"chezmoi": {"hostname": hostname}}),
-                     "execute-template", "--file",
-                     str(ROOT / "dot_pi/agent/agents/general-purpose.md.tmpl")],
-                    capture_output=True, text=True, check=True,
-                )
-                model_lines = [
-                    line for line in result.stdout.splitlines()
-                    if line.startswith("model:")
-                ]
-                self.assertEqual(model_lines, [f"model: {model}"])
+            for hostname in ("personal-laptop", "Werners-Work"):
+                with self.subTest(agent=agent, hostname=hostname):
+                    result = subprocess.run(
+                        ["chezmoi", "-S", str(ROOT), "--override-data",
+                         json.dumps({"chezmoi": {"hostname": hostname}}),
+                         "execute-template", "--file",
+                         str(ROOT / f"dot_pi/agent/agents/{agent}.md.tmpl")],
+                        capture_output=True, text=True, check=True,
+                    )
+                    lines = result.stdout.splitlines()
+                    if hostname == "personal-laptop":
+                        self.assertIn(f"model: {model}", lines)
+                        self.assertIn(f"thinking: {thinking}", lines)
+                    elif agent == "general-purpose":
+                        self.assertIn("model: openai-codex/gpt-6-luna", lines)
+                        self.assertFalse(any(line.startswith("thinking:") for line in lines))
+                    else:
+                        self.assertEqual(result.stdout, "")
 
 
     def test_piolium_patch_preserves_other_content_and_is_safe_to_reapply(self):

@@ -10,8 +10,8 @@ ai:
     work:
       provider: openai-codex
       main: gpt-6.2-sol
-      subagent: gpt-6-luna
+      subagent: openai-codex/gpt-6-luna
     personal:
-      provider: opencode-go
-      main: deepseek-v4.1-flash
-      subagent: deepseek-v4.1-flash
+      provider: openai-codex
+      main: gpt-6.3-astra
+      subagent: opencode-go/muse-ember-1.1
