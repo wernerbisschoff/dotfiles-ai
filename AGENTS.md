@@ -124,9 +124,9 @@ chezmoi -S "$PWD" add ~/.path/file        # track a new file from home
 
 ## Local Patches: pi npm packages
 
-Two scripts patch packages under `~/.pi/agent/npm/node_modules`, which
-`pi update --all` rewrites wholesale. Both run on every apply and exit 0 with a
-warning when upstream has moved the target line.
+Three scripts patch packages under `~/.pi/agent/npm/node_modules` or the
+bundled pi runtime, which `pi update --all` rewrites wholesale. All run on every
+apply and exit 0 with a warning when upstream has moved the target line.
 
 `run_after_patch-acp-summary-budget.sh` raises the summary token ceiling inside
 `billion-context-pi-lean`. Upstream (0.2.3 and 0.3.0) budgets every summary at
@@ -142,11 +142,18 @@ request that carries it fails — including ACP summaries that never call a tool
 type list stays scalar-only: object/array branches would also need
 `additionalProperties: false` and nested `items`.
 
-Pi loads packages at startup, so restart pi after patching. To re-apply both patches
+`run_after_patch-pi-tui-rex-resize.sh` patches the bundled pi-tui chunk so Rex
+sessions redraw only the visible viewport on resize instead of clearing scrollback
+and replaying the whole conversation. Rex clients share terminal ownership, and
+every ownership flip between different pane sizes (83x55 Mac vs 49x45 iPhone)
+resizes the PTY; the full replay made the view flicker and jump back through
+history. Non-Rex terminals keep the existing full replay.
+
+Pi loads packages at startup, so restart pi after patching. To re-apply the patches
 right after an update, use `mise run patch-pi`; `mise run pi-update` (`pi update --all`)
 and `mise run upgrade-ai` do this for you. Bare `pi update --all` does not.
 
-On Windows both patches live in `run_after_patch-pi-packages.ps1` as literal
+On Windows all three patches live in `run_after_patch-pi-packages.ps1` as literal
 `String.Replace` calls with the same rationale, and `mise run patch-pi` runs it.
 
 ## Documentation Lookup

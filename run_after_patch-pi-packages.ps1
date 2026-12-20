@@ -3,7 +3,7 @@
 .SYNOPSIS
     Re-apply the local pi package patches (Windows port of
     run_after_patch-acp-summary-budget.sh, run_after_patch-pi-lens-tool-schema.sh,
-    and run_after_patch-piolium-model.sh).
+    run_after_patch-piolium-model.sh, and run_after_patch-pi-tui-rex-resize.sh).
 
 .DESCRIPTION
     Local package workarounds rewrite individual lines in installed package
@@ -94,5 +94,63 @@ Update-SourceLine `
     -Original 'const resolvedModel = resolveAgentModel(options.agent.model, options.model, options.modelRegistry);' `
     -Patched 'const resolvedModel = options.model;' `
     -Label 'Piolium active model inheritance'
+
+# Rex shares terminal ownership between clients with different pane sizes, and
+# every ownership flip resizes the PTY. Pi's regular-mode TUI answers any width
+# or height change with a full redraw that clears scrollback and replays the
+# whole conversation, which flickers and jumps back through history. For Rex
+# sessions, redraw only the visible viewport and keep scrollback.
+$pkgRoot = $null
+if (Get-Command mise -ErrorAction SilentlyContinue) {
+    $pkgRoot = (& mise where 'npm:@earendil-works/pi-coding-agent' 2>$null | Select-Object -First 1)
+}
+if (-not $pkgRoot -or -not (Test-Path -LiteralPath $pkgRoot)) {
+    Write-Output '[SKIP] pi-tui Rex resize redraw not installed'
+} else {
+    $chunk = Get-ChildItem -Path (Join-Path $pkgRoot 'node_modules\.mise') -Filter '*.js' -Recurse -ErrorAction SilentlyContinue |
+        Where-Object { $_.FullName -like '*pi-coding-agent*dist\bundle\chunks\*' } |
+        Where-Object { [System.IO.File]::ReadAllText($_.FullName).Contains('function isTermuxSession(){return!!process.env.TERMUX_VERSION}') } |
+        Select-Object -First 1
+    if (-not $chunk) {
+        Write-Warning 'pi-tui bundled chunk not found - patch skipped (upstream changed it?)'
+    } else {
+        $chunkPath = $chunk.FullName
+        Update-SourceLine `
+            -Path $chunkPath `
+            -Original 'function isTermuxSession(){return!!process.env.TERMUX_VERSION}' `
+            -Patched 'function isRexSession(){return!!(process.env.REX_BLOCK||process.env.TERM_PROGRAM==="rex")}function isTermuxSession(){return!!process.env.TERMUX_VERSION}' `
+            -Label 'pi-tui Rex session detection'
+        Update-SourceLine `
+            -Path $chunkPath `
+            -Original 'fullRender=clear=>{this.fullRedrawCount+=1;' `
+            -Patched 'fullRender=(clear,viewportOnly=!1)=>{let firstLine=viewportOnly?Math.max(0,newLines.length-height):0;this.fullRedrawCount+=1;' `
+            -Label 'pi-tui Rex viewport fullRender'
+        Update-SourceLine `
+            -Path $chunkPath `
+            -Original 'output2.append("\x1B[2J\x1B[H\x1B[3J")' `
+            -Patched 'output2.append(viewportOnly?"\x1B[2J\x1B[H":"\x1B[2J\x1B[H\x1B[3J")' `
+            -Label 'pi-tui Rex viewport clear'
+        Update-SourceLine `
+            -Path $chunkPath `
+            -Original 'for(let i=0;i<newLines.length;i++){i>0&&output2.append(' `
+            -Patched 'for(let i=firstLine;i<newLines.length;i++){i>firstLine&&output2.append(' `
+            -Label 'pi-tui Rex viewport line range'
+        Update-SourceLine `
+            -Path $chunkPath `
+            -Original 'this.previousViewportTop=Math.max(0,bufferLength-height),this.positionHardwareCursor(cursorPos,newLines.length),this.commitFrame(frame),this.previousWidth=width,this.previousHeight=height}' `
+            -Patched 'this.previousViewportTop=Math.max(0,bufferLength-height);const hardwareCursorPos=viewportOnly&&cursorPos&&cursorPos.row<firstLine?{...cursorPos,row:firstLine}:cursorPos;this.positionHardwareCursor(hardwareCursorPos,newLines.length),this.commitFrame(frame),this.previousWidth=width,this.previousHeight=height}' `
+            -Label 'pi-tui Rex viewport cursor clamp'
+        Update-SourceLine `
+            -Path $chunkPath `
+            -Original 'if(widthChanged){logRedraw(`terminal width changed (${this.previousWidth} -> ${width})`),fullRender(!0);return}' `
+            -Patched 'if(widthChanged){logRedraw(`terminal width changed (${this.previousWidth} -> ${width})`),fullRender(!0,isRexSession());return}' `
+            -Label 'pi-tui Rex width resize redraw'
+        Update-SourceLine `
+            -Path $chunkPath `
+            -Original 'if(heightChanged&&!isTermuxSession()){logRedraw(`terminal height changed (${this.previousHeight} -> ${height})`),fullRender(!0);return}' `
+            -Patched 'if(heightChanged&&!isTermuxSession()){logRedraw(`terminal height changed (${this.previousHeight} -> ${height})`),fullRender(!0,isRexSession());return}' `
+            -Label 'pi-tui Rex height resize redraw'
+    }
+}
 
 exit 0

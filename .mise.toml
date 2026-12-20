@@ -71,6 +71,7 @@ run = [
   "bash run_after_patch-acp-summary-budget.sh",
   "bash run_after_patch-pi-lens-tool-schema.sh",
   "bash run_after_patch-piolium-model.sh",
+  "bash run_after_patch-pi-tui-rex-resize.sh",
 ]
 run_windows = "powershell -NoProfile -ExecutionPolicy Bypass -File run_after_patch-pi-packages.ps1"
 
