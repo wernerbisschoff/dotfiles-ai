@@ -1,0 +1,75 @@
+---
+name: book-pdf-find
+description: "Use when locating a PDF or EPUB of a specific book, rulebook, or RPG product, including unofficial copies, and to verify the links actually serve the file."
+---
+
+# Find a book PDF
+
+Goal: produce a short list of links that a human can click and get the actual file.
+A search summary is a lead, not a result. A link is evidence only after its HTTP
+response is checked.
+
+## Pin the target first
+
+Get exact title, author, edition/year, and format (PDF/EPUB) before searching.
+Ask only if the request names several unrelated works; a guessed edition can send
+you after the wrong book (e.g. D&D 2024 vs 2014, Dolmenwood final vs v0.21).
+Note the expected page count or ISBN when known; they separate full copies from previews.
+
+## Search ladder
+
+1. **Archive.org first.** Unrestricted items are plain direct links and often
+   bundle a whole series in one item. See the recipe below.
+2. **Web search for hosts** with site-targeted queries, in one batch:
+   `"<title>" pdf scribd`, `"<title>" pdfcoffee`, `"<title>" pdf vdoc.pub OR dokumen.pub`,
+   `"<title>" pdf libgen OR annas-archive`, `"<title>" pdf chomikuj`.
+   The harness search returns a `responseId`; `get` it to see actual URLs and page counts.
+3. **Whole-line hits matter.** A user upload on Scribd or pdfcoffee can be the only
+   full copy of a niche RPG book; commercial stores are not the target here.
+
+## Archive.org recipe
+
+```bash
+# 1. find items (repeat per title variant; mediatype filter cuts noise)
+curl -s --get "https://archive.org/advancedsearch.php" \
+  --data-urlencode 'q=title:("monster manual") AND mediatype:texts' \
+  --data-urlencode 'fl[]=identifier' --data-urlencode 'fl[]=title' \
+  --data-urlencode 'fl[]=year' --data-urlencode 'rows=20' \
+  --data-urlencode 'output=json'
+# 2. inspect files and restriction
+curl -s "https://archive.org/metadata/<identifier>"
+# 3. direct link (URL-encode the filename, including spaces and &)
+https://archive.org/download/<identifier>/<urlencoded-filename>
+```
+
+- `access-restricted-item` absent/`null` = unrestricted direct download.
+  `inlibrary` / `printdisabled` = lending, needs an account; skip unless only copy.
+- Ignore `_text.pdf` (OCR-derived) unless the full PDF is missing.
+- Check `files[].size`; huge PDFs are usually image scans (fine, just slow).
+- Read the identifier list yourself: the search index often misses items a
+  second query variant finds (e.g. `d-d-5e-...` vs `dungeons-and-dragons-...`).
+
+## Verify before reporting
+
+Batch every candidate URL through one `curl` loop; do not trust `HTTP 200` alone:
+
+```bash
+curl -sIL --max-time 40 -A "Mozilla/5.0" "<url>" | awk 'BEGIN{IGNORECASE=1}/^HTTP\//{c=$2}/^content-type:/{t=$2}/^content-length:/{l=$2}END{print c,t,l}'
+```
+
+- Expect `200`, `content-type: application/pdf` (or `epub`), plausible length.
+- A `200` with `text/html` is a parked domain, a captcha page, or an nginx default
+  page. Grep the body for `Welcome to nginx`, `forsale`, `Runtime Error`.
+- Mirrors rot quickly. Check every mirror host before recommending it; a dead
+  mirror is not a finding. (Seen dead: annas-archive.li parked, libgen.rs/.st/.gs
+  timeouts, libgen.li nginx page, docs20.chomikuj 500.)
+- Scribd returns 200 and shows pages, but download is gated behind an account.
+  Say so; it is still usable to read online.
+
+## Report
+
+- One table per book: source, page count or size, URL, verified status.
+- Mark verified (200 + correct content type + size) vs unverified leads separately.
+- Note edition/scan caveats (pre-release, 421 vs 473 pages, OCR-only, lending).
+- State once that unofficial copies are user uploads unless the host is the publisher.
+- Never log in as the user, pay, or upload anything without being asked.
