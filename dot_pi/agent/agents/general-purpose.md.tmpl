@@ -4,8 +4,6 @@ description: General-purpose agent for researching complex questions, searching 
 display_name: Agent
 tools: all
 model: {{ $models.subagent }}
-{{ if ne .chezmoi.hostname .ai.hosts.workLaptop -}}
-thinking: medium
-{{ end -}}
+thinking: {{ $models.subagentThinking }}
 prompt_mode: append
 ---

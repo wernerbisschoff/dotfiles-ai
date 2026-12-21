@@ -37,6 +37,11 @@
   "treeFilterMode": "user-only",
   "hideThinkingBlock": true,
   "defaultThinkingLevel": {{ ternary "high" "low" $workLaptop | quote }},
+{{- if $workLaptop }}
+  "modelThinkingLevels": {
+    {{ $models.subagent | quote }}: {{ $models.subagentThinking | quote }}
+  },
+{{- end }}
   "defaultProvider": {{ $models.provider | quote }},
   "defaultModel": {{ $models.main | quote }},
   "tuiMode": "regular",

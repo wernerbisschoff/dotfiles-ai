@@ -8,7 +8,6 @@ import tempfile
 import unittest
 from pathlib import Path
 
-
 ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -74,7 +73,7 @@ class DeploymentTests(unittest.TestCase):
 
     def test_pi_model_defaults_are_host_specific(self):
         for hostname, provider, model, thinking in (
-            ("Werners-Work", "openai-codex", "gpt-6.2-sol", "high"),
+            ("Werners-Work", "openai-codex", "gpt-6.3-astra", "high"),
             ("personal-laptop", "opencode-go", "muse-ember-1.1", "low"),
         ):
             with self.subTest(hostname=hostname):
@@ -89,6 +88,12 @@ class DeploymentTests(unittest.TestCase):
                 self.assertEqual(settings["defaultProvider"], provider)
                 self.assertEqual(settings["defaultModel"], model)
                 self.assertEqual(settings["defaultThinkingLevel"], thinking)
+                if hostname == "Werners-Work":
+                    self.assertEqual(settings.get("modelThinkingLevels"), {
+                        "openai-codex/gpt-6.1-terra": "low",
+                    })
+                else:
+                    self.assertNotIn("modelThinkingLevels", settings)
                 # No enabledModels scope: every available model stays enabled.
                 self.assertNotIn("enabledModels", settings)
 
@@ -108,7 +113,7 @@ class DeploymentTests(unittest.TestCase):
 
     def test_pi_model_cycle_extension_pair_is_host_specific(self):
         pairs = {
-            "Werners-Work": ["openai-codex/gpt-6.2-sol", "openai-codex/gpt-6-luna"],
+            "Werners-Work": ["openai-codex/gpt-6.3-astra", "openai-codex/gpt-6.1-terra"],
             "personal-laptop": ["opencode-go/muse-ember-1.1", "openai-codex/gpt-6.3-astra"],
         }
         for hostname, pair in pairs.items():
@@ -149,8 +154,8 @@ class DeploymentTests(unittest.TestCase):
                         self.assertIn(f"model: {model}", lines)
                         self.assertIn(f"thinking: {thinking}", lines)
                     elif agent == "general-purpose":
-                        self.assertIn("model: openai-codex/gpt-6-luna", lines)
-                        self.assertFalse(any(line.startswith("thinking:") for line in lines))
+                        self.assertIn("model: openai-codex/gpt-6.1-terra", lines)
+                        self.assertIn("thinking: low", lines)
                     else:
                         self.assertEqual(result.stdout, "")
 
