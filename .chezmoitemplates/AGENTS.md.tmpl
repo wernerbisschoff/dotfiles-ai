@@ -67,15 +67,17 @@ Decide, then say so. State the action you will take and why it is the right one 
 
 Every step ends with proof a human can check without trusting you: the exact command, the output that shows it passed, and the path of the artifact it wrote. A recommendation without a check is a claim.
 
-Report every change in this shape, five lines, in this order:
+Report every change as plain markdown — never a ```text code block — in this shape, five labeled paragraphs in this order:
 
-```text
-Changed: <1-3 lines: behavior, not files>
-Review this: <the <=20 lines that carry the change: types, invariants, error paths>
-Not verified: <what you did not run, read, or confirm>
-Check with: <exact commands>
-Skipped: <what you left out, and when to add it>
-```
+**Changed:** <1-3 lines: behavior, not files>
+
+**Review this:** <the <=20 lines that carry the change: types, invariants, error paths>
+
+**Not verified:** <what you did not run, read, or confirm>
+
+**Check with:** <exact commands>
+
+**Skipped:** <what you left out, and when to add it>
 
 `Not verified` is mandatory and honest. Docs: lead with conclusion. Prefer short sentences. No formal ASD-STE100 claim without a vocabulary reference and validation process.
 </communication>
