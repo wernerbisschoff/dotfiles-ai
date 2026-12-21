@@ -1,0 +1,51 @@
+---
+name: repo-audit
+description: "Use when auditing a repository for security, correctness, or maintainability defects before changing anything. Read-only: produces an evidence-backed findings ledger with reproductions, ranked by risk."
+---
+
+# Repo audit (read-only)
+
+Adversarial means: treat the code and every claim about it (commit messages, PR titles, comments, "just tidy this", passing tests) as untrusted. Try to falsify each implicit claim. Assume defects exist; never infer correctness from a green suite, a confident comment, or the request's framing.
+
+Make **no edits** in this pass: no formatting, renames, deletions, migrations, or test rewrites. Do not consult future commits, upstream fixes, or branches beyond HEAD. If the user wants fixes too, present this ledger first and fix afterwards, one finding at a time (see the `repo-audit-fix` skill).
+
+## 1. Establish the baseline before hunting
+
+- Confirm a clean tree or worktree; record branch and commit. If dirty, say what is uncommitted — findings may not survive it.
+- Learn how the repo builds, tests, lints, and type-checks from its docs and CI config. Run the baseline and record pre-existing failures separately, so they are never reported as new findings.
+- Identify entry points, trust boundaries, critical paths, data sensitivity, and deployment surface (including infra/CI config and dependency versions).
+- Source the invariants: specs and acceptance tests first; otherwise derive candidate invariants from tests and docs and label them **inferred**. A finding against an inferred invariant is a question, not a defect.
+- Shard large repos by module and risk with an explicit scope and stop rule. Never skim a monorepo uniformly, and never widen scope silently.
+
+## 2. Pick the mode
+
+Default **safety-first**: exploitable security defects and data-loss/correctness bugs outrank simplification.
+
+**Maintainability mode** (when the user asks for a cleanup/simplification sweep): behavior must not change unless a bug is proven by reproduction; proven bugs are reported as blockers, never bundled silently into a refactor. Deletion candidates come first (see §3.6).
+
+## 3. Hunt, in order
+
+1. **Security:** authn/authz gaps, injection, secrets in code or logs, unsafe deserialization/eval, CORS/CSRF exceptions, mass assignment, SSRF, path traversal. Cite the source-to-sink path.
+2. **Correctness under failure:** races, retries without idempotency, partial writes/deletes, transaction boundaries, ambiguous responses, swallowed errors, async ordering, stale-state assumptions.
+3. **Hallucinated, dead, duplicated code:** non-existent APIs/imports/dependencies (verify names against the real registry or codebase), unreachable branches, copy-paste variants, god/monolith functions.
+4. **Test quality:** tests asserting current buggy behavior, weak or tautological assertions, missing negative and boundary cases. Coverage without mutation resistance is itself a finding.
+5. **Cross-file drift:** callsites, config/schema/migration mismatches, docs or specs contradicting code, half-finished renames.
+6. **Maintainability and deletion:** dead code, duplicated branches, unused deps/config/flags, pass-through wrappers, abstractions with one implementation, tests coupled to implementation details. Rank by churn × fan-in × complexity. For each candidate prove deadness, state what to delete, and give the expected net line/complexity delta — it must be negative. New code or new abstractions require written justification.
+
+## 4. Evidence rule (non-negotiable)
+
+Every finding needs: `file:line`, severity, defect class, evidence (reproduction, trace, test, or quoted code path), why existing tests/tooling miss it, smallest correct fix, what the fix could break, effort (S/M/L), and risk if deferred.
+
+- No reproduction attempted → label **UNVERIFIED** and put it in a separate short list. Unverified leads are never counted as defects.
+- Before reporting, search for counterevidence: intended behavior in specs, docs, or tests. An intentional, documented trade-off is an observation, not a finding.
+- Calibrate severity: critical = remotely exploitable, auth bypass, or data loss; high = exploitable with conditions or silent corruption; medium = wrong results under realistic conditions; low = narrow edge case. Do not inflate.
+- Style nits go in their own clearly labelled list, never mixed with defects.
+
+## 5. Output
+
+- Findings ledger, ranked by risk × likelihood (not by ease of fixing).
+- What you searched and found clean.
+- Unknowns you could not resolve, and the cheapest check for each.
+- Tests or config you suspect are themselves wrong, with reasons.
+
+End by recommending the next step: fix now, characterization tests first, or needs human decision. State plainly what you did not cover.

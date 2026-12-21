@@ -1,0 +1,42 @@
+---
+name: repo-audit-fix
+description: "Use when implementing one verified finding from a repo audit, or a single confirmed bug/refactor target, with frozen tests, bounded repair rounds, and deletion-first refactoring. One finding per pass."
+---
+
+# Repo audit fix (one finding at a time)
+
+Fix exactly one confirmed finding per pass. Do not bundle unrelated cleanup, and do not commit unless the user asks. Do not trust the audit ledger blindly: a plausible finding with no reproduction is a hypothesis.
+
+If no ledger exists, first reproduce the reported problem yourself (see §1). If it does not reproduce, stop and report that instead of fixing anything.
+
+## 1. Verify before touching code
+
+- Reproduce the finding: failing test, script, trace, or quoted code path that proves it.
+- Check counterevidence: specs, docs, or tests showing the behavior is intended. If intended, stop and report; do not "fix" a documented trade-off.
+- State the classification: **bugfix** (behavior is wrong) or **refactor** (behavior is right, structure is the problem). The two paths below differ; do not mix them in one diff.
+
+## 2a. Bugfix path
+
+1. Write or identify a test that fails *for the stated reason* (RED). Show the failure before changing code.
+2. Make the smallest change that turns it green. No new abstraction, dependency, or public API without justification in the report.
+3. If the test itself appears wrong, stop and escalate with evidence. Never weaken, skip, or delete an assertion to make the suite pass.
+
+## 2b. Refactor path (behavior-preserving, deletion-first)
+
+1. Characterization tests first: capture current observable behavior (public interfaces, errors, side effects, ordering) with green tests *before* restructuring. For a repo with no tests, this step is mandatory and may be the whole pass.
+2. Prefer removal: dead code, duplicated branches, unused deps/config, pass-through wrappers, single-use abstractions. Net line and complexity delta should be negative; report both numbers.
+3. Sequence leaf-first: lowest fan-in modules first, then propagate upward — never start at the highest-fan-in hotspot.
+4. Update every callsite, and clean up artifacts: old definitions, unused imports, stale docs/config, and tests that only covered deleted code. Compatibility shims left "temporarily" count as unfinished work — say so explicitly if one is unavoidable.
+5. No behavior change is allowed in this path. If a refactor exposes a real bug, report it as a separate finding; do not silently fix it here.
+
+## 3. Bounded repair
+
+- Maximum 3 repair attempts against the same failure. On the third failure, stop and escalate: failure signature, diff so far, what was tried, and the most likely missing precondition (wrong test, wrong invariant, missing context).
+- Retrying in a fresh context beats repeating the same one. Do not iterate unboundedly — repeated refinement without new evidence degrades security and quality.
+- Tests are frozen once written for this pass. Changing a test requires saying why, in the report, with evidence the old test was wrong.
+
+## 4. Verify and report
+
+- Run the relevant tests plus the repo-required checks (full suite, lint, type-check, SAST as configured). Compare against the pre-change baseline; pre-existing failures are reported as such, never hidden or blamed on the fix.
+- Review the final diff yourself for: unintended API/behavior change, added shims or dead leftovers, new dependencies, debug output, secrets.
+- Report compactly: finding and classification; repro before/after; tests added or changed (justify each); diff size and net deletion; checks run with results; residual risk and anything left unverified.
