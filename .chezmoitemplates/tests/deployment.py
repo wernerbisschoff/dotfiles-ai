@@ -75,7 +75,7 @@ class DeploymentTests(unittest.TestCase):
     def test_pi_model_defaults_are_host_specific(self):
         for hostname, provider, model, thinking in (
             ("Werners-Work", "openai-codex", "gpt-6.2-sol", "high"),
-            ("personal-laptop", "openai-codex", "gpt-6.3-astra", "low"),
+            ("personal-laptop", "opencode-go", "muse-ember-1.1", "low"),
         ):
             with self.subTest(hostname=hostname):
                 result = subprocess.run(
@@ -89,6 +89,41 @@ class DeploymentTests(unittest.TestCase):
                 self.assertEqual(settings["defaultProvider"], provider)
                 self.assertEqual(settings["defaultModel"], model)
                 self.assertEqual(settings["defaultThinkingLevel"], thinking)
+                # No enabledModels scope: every available model stays enabled.
+                self.assertNotIn("enabledModels", settings)
+
+
+    def test_pi_model_cycling_avoids_ctrl_p(self):
+        # Rex uses ctrl+p for pane mode. Pi's built-in cycling is disabled here;
+        # the model-cycle extension owns alt+[ / alt+] instead (see below).
+        result = subprocess.run(
+            ["chezmoi", "-S", str(ROOT), "execute-template", "--file",
+             str(ROOT / "dot_pi/agent/keybindings.json")],
+            capture_output=True, text=True, check=True,
+        )
+        self.assertNotIn("ctrl+p", result.stdout)
+        keys = json.loads(result.stdout)
+        self.assertEqual(keys["app.model.cycleForward"], [])
+        self.assertEqual(keys["app.model.cycleBackward"], [])
+
+    def test_pi_model_cycle_extension_pair_is_host_specific(self):
+        pairs = {
+            "Werners-Work": ["openai-codex/gpt-6.2-sol", "openai-codex/gpt-6-luna"],
+            "personal-laptop": ["opencode-go/muse-ember-1.1", "openai-codex/gpt-6.3-astra"],
+        }
+        for hostname, pair in pairs.items():
+            with self.subTest(hostname=hostname):
+                result = subprocess.run(
+                    ["chezmoi", "-S", str(ROOT), "--override-data",
+                     json.dumps({"chezmoi": {"hostname": hostname}}),
+                     "execute-template", "--file",
+                     str(ROOT / "dot_pi/agent/extensions/model-cycle.ts.tmpl")],
+                    capture_output=True, text=True, check=True,
+                )
+                positions = [result.stdout.index(f'"{model}"') for model in pair]
+                self.assertEqual(positions, sorted(positions))
+                self.assertIn('registerShortcut("alt+]",', result.stdout)
+                self.assertIn('registerShortcut("alt+[",', result.stdout)
 
 
     def test_pi_subagent_model_defaults_are_host_specific(self):

@@ -5,13 +5,22 @@ ai:
     workLaptop: Werners-Work
     desktop: werner-desktop
   # Model profile: `work` for the work laptop, `personal` otherwise.
-  # `main` drives the session; `subagent` pins the default agent model.
+  # `main` drives the session; `subagent` pins the default agent model;
+  # `reviewer` (personal only) pins the Plan/Judge agents;
+  # `cycle` is the alt+[ / alt+] model-cycling pair (model-cycle extension).
   models:
     work:
       provider: openai-codex
       main: gpt-6.2-sol
       subagent: openai-codex/gpt-6-luna
+      cycle:
+        - openai-codex/gpt-6.2-sol
+        - openai-codex/gpt-6-luna
     personal:
-      provider: openai-codex
-      main: gpt-6.3-astra
+      provider: opencode-go
+      main: muse-ember-1.1
       subagent: opencode-go/muse-ember-1.1
+      reviewer: openai-codex/gpt-6.3-astra
+      cycle:
+        - opencode-go/muse-ember-1.1
+        - openai-codex/gpt-6.3-astra

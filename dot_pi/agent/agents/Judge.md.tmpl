@@ -2,7 +2,7 @@
 ---
 description: "Fresh read-only review of an exact candidate against approved intent and evidence."
 tools: read, bash, grep, find, ls
-model: {{ .ai.models.personal.provider }}/{{ .ai.models.personal.main }}
+model: {{ .ai.models.personal.reviewer }}
 thinking: low
 inherit_context: false
 prompt_mode: append

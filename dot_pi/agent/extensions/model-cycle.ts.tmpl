@@ -1,0 +1,69 @@
+{{- $models := index .ai.models (ternary "work" "personal" (eq .chezmoi.hostname .ai.hosts.workLaptop)) -}}
+/**
+ * model-cycle — cycle the session model through this host's preferred pair
+ * with alt+] (next) / alt+[ (previous).
+ *
+ * Stock Pi has no separate knob for this: `enabledModels` scope drives both
+ * the /model selector and cycling, so scoping to the pair would hide every
+ * other model everywhere. Instead this extension owns the two keys (the
+ * built-in cycle actions are disabled in keybindings.json), `enabledModels`
+ * stays unset so all models remain enabled, and cycling walks only CYCLE.
+ * If the current model is outside the pair (picked via /model), forward
+ * jumps to the first entry and backward to the last.
+ */
+
+import type {
+	ExtensionAPI,
+	ExtensionContext,
+} from "@earendil-works/pi-coding-agent";
+
+const CYCLE_IDS = [
+{{- range $i, $m := $models.cycle }}
+	{{ $m | quote }},
+{{- end }}
+] as const;
+
+async function cycleModel(
+	pi: ExtensionAPI,
+	ctx: ExtensionContext,
+	direction: 1 | -1,
+): Promise<void> {
+	const available = CYCLE_IDS.map((id) => {
+		const [provider, ...rest] = id.split("/");
+		return ctx.modelRegistry.find(provider, rest.join("/"));
+	}).filter((model) => model !== undefined);
+	if (available.length === 0) {
+		ctx.ui.notify("model-cycle: no models in the cycle pair are available", "warning");
+		return;
+	}
+	const currentId = ctx.model ? `${ctx.model.provider}/${ctx.model.id}` : "";
+	const currentIndex = available.findIndex(
+		(model) => `${model.provider}/${model.id}` === currentId,
+	);
+	const nextIndex =
+		currentIndex === -1
+			? direction > 0
+				? 0
+				: available.length - 1
+			: (currentIndex + direction + available.length) % available.length;
+	const next = available[nextIndex];
+	if (await pi.setModel(next)) {
+		ctx.ui.notify(`Model: ${next.provider}/${next.id}`, "info");
+	} else {
+		ctx.ui.notify(
+			`model-cycle: no credentials for ${next.provider}/${next.id}`,
+			"warning",
+		);
+	}
+}
+
+export default function (pi: ExtensionAPI) {
+	pi.registerShortcut("alt+]", {
+		description: "Cycle to the next preferred model",
+		handler: (ctx) => cycleModel(pi, ctx, 1),
+	});
+	pi.registerShortcut("alt+[", {
+		description: "Cycle to the previous preferred model",
+		handler: (ctx) => cycleModel(pi, ctx, -1),
+	});
+}
