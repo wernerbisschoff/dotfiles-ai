@@ -1,3 +1,6 @@
 .pi/agent/advisor.json
 .config/hunk/config.toml
 .config/herdr/plugins/config/jhochenbaum.hunkdiff/config.toml
+.agents/skills/ai-workflow-assessment/SKILL.md
+.agents/skills/prompt-evaluate/SKILL.md
+.agents/skills/prompt-refine/SKILL.md
