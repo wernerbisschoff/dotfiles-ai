@@ -143,11 +143,14 @@ type list stays scalar-only: object/array branches would also need
 `additionalProperties: false` and nested `items`.
 
 `run_after_patch-pi-tui-rex-resize.sh` patches the bundled pi-tui chunk so Rex
-sessions redraw only the visible viewport on resize instead of clearing scrollback
+sessions redraw only the visible viewport on every full-redraw path (resize,
+clearOnShrink, and the viewport/shrink fallbacks) instead of clearing scrollback
 and replaying the whole conversation. Rex clients share terminal ownership, and
 every ownership flip between different pane sizes (83x55 Mac vs 49x45 iPhone)
 resizes the PTY; the full replay made the view flicker and jump back through
-history. Non-Rex terminals keep the existing full replay.
+history, and on the iPhone client the replays were appended to scrollback,
+splitting and repeating paragraphs. Non-Rex terminals keep the existing full
+replay.
 
 Pi loads packages at startup, so restart pi after patching. To re-apply the patches
 right after an update, use `mise run patch-pi`; `mise run pi-update` (`pi update --all`)

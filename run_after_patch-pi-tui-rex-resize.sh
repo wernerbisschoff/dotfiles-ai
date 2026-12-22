@@ -1,7 +1,7 @@
 #!/bin/bash
 # shellcheck disable=SC2016  # patch strings are literal JS source, not shell expansions
 # Keep Pi's regular-mode TUI from clearing scrollback and replaying the whole
-# conversation when Rex resizes the pane.
+# conversation in Rex sessions.
 #
 # Rex clients share terminal ownership of a block. When ownership moves between
 # clients with different desired sizes (e.g. 83x55 on the Mac and 49x45 on the
@@ -11,9 +11,12 @@
 # In a long session that makes the view flicker and jump back through history.
 #
 # This patch adds a viewport-only redraw for Rex sessions (REX_BLOCK or
-# TERM_PROGRAM=rex) on resize: it clears the visible screen and reprints only
-# the last `height` lines, leaving scrollback intact. Non-Rex terminals keep the
-# existing full replay.
+# TERM_PROGRAM=rex): it clears the visible screen and reprints only the last
+# `height` lines, leaving scrollback intact. Every fullRender path opts in -
+# resize alone was not enough: the clearOnShrink / firstChanged<viewportTop /
+# extraLines / deleted-lines fallbacks also replayed everything, and the
+# iPhone client appended those replays to its scrollback, splitting and
+# repeating paragraphs. Non-Rex terminals keep the existing full replay.
 #
 # Pi 1.10.0 runs the bundled TUI from dist/bundle/chunks/*.js, not the
 # @earendil-works/pi-tui package's readable dist/tui-main-screen.js, so the
@@ -97,12 +100,32 @@ add_patch "height change uses Rex viewport redraw" \
 	'if(heightChanged&&!isTermuxSession()){logRedraw(`terminal height changed (${this.previousHeight} -> ${height})`),fullRender(!0);return}' \
 	'if(heightChanged&&!isTermuxSession()){logRedraw(`terminal height changed (${this.previousHeight} -> ${height})`),fullRender(!0,isRexSession());return}'
 
+add_patch "clearOnShrink uses Rex viewport redraw" \
+	'logRedraw(`clearOnShrink (maxLinesRendered=${this.maxLinesRendered})`),fullRender(!0);return}' \
+	'logRedraw(`clearOnShrink (maxLinesRendered=${this.maxLinesRendered})`),fullRender(!0,isRexSession());return}'
+
+add_patch "deleted-lines viewport fallback uses Rex viewport redraw" \
+	'logRedraw(`deleted lines moved viewport up (${targetRow} < ${prevViewportTop})`),fullRender(!0);return}' \
+	'logRedraw(`deleted lines moved viewport up (${targetRow} < ${prevViewportTop})`),fullRender(!0,isRexSession());return}'
+
+add_patch "extraLines fallback uses Rex viewport redraw" \
+	'logRedraw(`extraLines > height (${extraLines} > ${height})`),fullRender(!0);return}' \
+	'logRedraw(`extraLines > height (${extraLines} > ${height})`),fullRender(!0,isRexSession());return}'
+
+add_patch "firstChanged fallback uses Rex viewport redraw" \
+	'logRedraw(`firstChanged < viewportTop (${firstChanged} < ${prevViewportTop})`),fullRender(!0);return}' \
+	'logRedraw(`firstChanged < viewportTop (${firstChanged} < ${prevViewportTop})`),fullRender(!0,isRexSession());return}'
+
+add_patch "kitty-height fallback uses Rex viewport redraw" \
+	'logRedraw(`kitty image taller than screen (${imageReservedRows} > ${height})`),fullRender(!0);return}' \
+	'logRedraw(`kitty image taller than screen (${imageReservedRows} > ${height})`),fullRender(!0,isRexSession());return}'
+
 for target in "${targets[@]}"; do
-	if contains "$target" "function isRexSession(){"; then
-		continue
-	fi
 	missing=0
 	for i in "${!labels[@]}"; do
+		if contains "$target" "${patcheds[$i]}"; then
+			continue
+		fi
 		if ! contains "$target" "${originals[$i]}"; then
 			log_warn "${labels[$i]}: target text not found in $target — patch skipped (upstream changed it?)"
 			missing=1
@@ -110,13 +133,16 @@ for target in "${targets[@]}"; do
 	done
 	[[ $missing -eq 0 ]] || continue
 	for i in "${!labels[@]}"; do
+		if contains "$target" "${patcheds[$i]}"; then
+			continue
+		fi
 		replace_text "$target" "${originals[$i]}" "${patcheds[$i]}" || {
 			log_warn "could not write $target — patch skipped"
 			exit 0
 		}
 	done
 	if contains "$target" "function isRexSession(){"; then
-		log_success "Patched bundled pi-tui Rex resize redraw (restart pi to load it)"
+		log_success "Patched bundled pi-tui Rex viewport redraw (restart pi to load it)"
 	else
 		log_warn "patch did not take effect in $target"
 	fi

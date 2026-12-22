@@ -97,9 +97,11 @@ Update-SourceLine `
 
 # Rex shares terminal ownership between clients with different pane sizes, and
 # every ownership flip resizes the PTY. Pi's regular-mode TUI answers any width
-# or height change with a full redraw that clears scrollback and replays the
-# whole conversation, which flickers and jumps back through history. For Rex
-# sessions, redraw only the visible viewport and keep scrollback.
+# or height change - and several shrink/viewport fallbacks - with a full redraw
+# that clears scrollback and replays the whole conversation, which flickers,
+# jumps back through history, and (on the iPhone client) splits and repeats
+# paragraphs. For Rex sessions, redraw only the visible viewport on every
+# full-redraw path and keep scrollback.
 $pkgRoot = $null
 if (Get-Command mise -ErrorAction SilentlyContinue) {
     $pkgRoot = (& mise where 'npm:@earendil-works/pi-coding-agent' 2>$null | Select-Object -First 1)
@@ -150,6 +152,31 @@ if (-not $pkgRoot -or -not (Test-Path -LiteralPath $pkgRoot)) {
             -Original 'if(heightChanged&&!isTermuxSession()){logRedraw(`terminal height changed (${this.previousHeight} -> ${height})`),fullRender(!0);return}' `
             -Patched 'if(heightChanged&&!isTermuxSession()){logRedraw(`terminal height changed (${this.previousHeight} -> ${height})`),fullRender(!0,isRexSession());return}' `
             -Label 'pi-tui Rex height resize redraw'
+        Update-SourceLine `
+            -Path $chunkPath `
+            -Original 'logRedraw(`clearOnShrink (maxLinesRendered=${this.maxLinesRendered})`),fullRender(!0);return}' `
+            -Patched 'logRedraw(`clearOnShrink (maxLinesRendered=${this.maxLinesRendered})`),fullRender(!0,isRexSession());return}' `
+            -Label 'pi-tui Rex clearOnShrink redraw'
+        Update-SourceLine `
+            -Path $chunkPath `
+            -Original 'logRedraw(`deleted lines moved viewport up (${targetRow} < ${prevViewportTop})`),fullRender(!0);return}' `
+            -Patched 'logRedraw(`deleted lines moved viewport up (${targetRow} < ${prevViewportTop})`),fullRender(!0,isRexSession());return}' `
+            -Label 'pi-tui Rex deleted-lines redraw'
+        Update-SourceLine `
+            -Path $chunkPath `
+            -Original 'logRedraw(`extraLines > height (${extraLines} > ${height})`),fullRender(!0);return}' `
+            -Patched 'logRedraw(`extraLines > height (${extraLines} > ${height})`),fullRender(!0,isRexSession());return}' `
+            -Label 'pi-tui Rex extraLines redraw'
+        Update-SourceLine `
+            -Path $chunkPath `
+            -Original 'logRedraw(`firstChanged < viewportTop (${firstChanged} < ${prevViewportTop})`),fullRender(!0);return}' `
+            -Patched 'logRedraw(`firstChanged < viewportTop (${firstChanged} < ${prevViewportTop})`),fullRender(!0,isRexSession());return}' `
+            -Label 'pi-tui Rex firstChanged redraw'
+        Update-SourceLine `
+            -Path $chunkPath `
+            -Original 'logRedraw(`kitty image taller than screen (${imageReservedRows} > ${height})`),fullRender(!0);return}' `
+            -Patched 'logRedraw(`kitty image taller than screen (${imageReservedRows} > ${height})`),fullRender(!0,isRexSession());return}' `
+            -Label 'pi-tui Rex kitty-height redraw'
     }
 }
 
