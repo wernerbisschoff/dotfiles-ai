@@ -23,6 +23,13 @@ Default **safety-first**: exploitable security defects and data-loss/correctness
 
 **Maintainability mode** (when the user asks for a cleanup/simplification sweep): behavior must not change unless a bug is proven by reproduction; proven bugs are reported as blockers, never bundled silently into a refactor. Deletion candidates come first (see §3.6).
 
+For a maintenance assessment, trace one requested change from entry point to owning rule, state, callers and checks. Separate required, observed, permitted, prohibited and unknown outcomes. Identify the actual maintainer (human, agent or both) and evidence of friction for each.
+For change impact, search across callers first. Trace each entry point separately: guard → actual callee → result or error mapping. Never splice sibling paths together. Stop at the last evidenced consequence; label downstream risks hypothetical.
+
+Compare no action, protection and structural change against recurrence, review effort and regression risk. Keep evidence status separate from disposition: fix, protect, investigate, defer or accept. Do not invent savings.
+
+{{ template "skills/maintenance-check.tmpl" . }}
+
 ## 3. Hunt, in order
 
 1. **Security:** authn/authz gaps, injection, secrets in code or logs, unsafe deserialization/eval, CORS/CSRF exceptions, mass assignment, SSRF, path traversal. Cite the source-to-sink path.
@@ -49,4 +56,6 @@ Every finding needs: `file:line`, severity, defect class, evidence (reproduction
 - Unknowns you could not resolve, and the cheapest check for each.
 - Tests or config you suspect are themselves wrong, with reasons.
 
-End by recommending the next step: fix now, characterization tests first, or needs human decision. State plainly what you did not cover.
+For a changed boundary, show the decisive input substituted into each affected and preserved predicate (expression → true/false → branch). Try a matching fixture before claiming an empty result.
+
+End with the smallest justified next step, including deferral or no change. State plainly what you did not cover.

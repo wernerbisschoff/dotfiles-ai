@@ -1,0 +1,2 @@
+Trace inputs through guards. A skipped branch proves a test gap, not a product defect. Before recommending deletion, identify what the test actually exercises and prove that path is covered elsewhere, independently of the path named by the test. Unrun fixtures are unverified, not defective.
+For an upper bound N, keep ≤ N (no exact count or ordering without a separate contract). Choose an input past every guard. Prove the same query, actor and fixture return > N with a higher bound, then check ≤ N at the original bound. Name a fault this catches.

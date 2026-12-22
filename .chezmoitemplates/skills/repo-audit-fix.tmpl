@@ -21,6 +21,10 @@ Work through the requested scope, not necessarily the whole ledger. A request to
 
 **Refactors:** Establish green characterization tests first, including errors, ordering and side effects. If coverage is missing, add it before restructuring. Prefer deletion and start at leaves when that reduces risk. Update affected callers and remove obsolete artifacts. Explain the simplification rather than optimizing line counts. Preserve behavioral coverage: show equivalent coverage before removing an obsolete test. Report newly discovered bugs separately.
 
+{{ template "skills/maintenance-check.tmpl" . }}
+
+For maintenance work, record the original obstacle and replay the same change or check after repair. Report correctness separately from effort saved. If the expected benefit disappears, defer further optional cleanup.
+
 Freeze regression and characterization assertions during repair. Never weaken, skip or delete them to pass. If a test appears wrong, pause that work and present evidence for a correction before changing it.
 
 ## 3. Bound failures and validate batches

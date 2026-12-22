@@ -14,12 +14,14 @@ If the user asks for a plan or review, do not implement or commit changes.
 - Identify observable behavior: public interfaces, errors, side effects, ordering, and important performance constraints.
 - Record existing test results. Separate baseline failures from regressions.
 - When coverage is missing, add a small characterization test or another repeatable check before changing non-trivial logic.
+- {{ template "skills/maintenance-check.tmpl" . }}
 - If baseline failures prevent meaningful verification, report the limitation or ask for direction.
   Do not silently repair unrelated bugs.
 
 ## Choose the smallest useful change
 
 Explain the concrete maintenance problem with source locations.
+Before merging similar rules, check whether callers can change independently. Compare docs with actual results. If duplication is the only cost, recommend no extraction; flag documentation drift separately.
 Choose a technique that solves that problem without adding unnecessary layers or dependencies.
 A long function or parameter count is a review signal, not an automatic reason to add abstractions.
 Do not replace straightforward branching with polymorphism unless the use case benefits.
