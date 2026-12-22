@@ -37,11 +37,11 @@
   "treeFilterMode": "user-only",
   "hideThinkingBlock": true,
   "defaultThinkingLevel": {{ ternary "high" "low" $workLaptop | quote }},
-{{- if $workLaptop }}
   "modelThinkingLevels": {
-    {{ $models.subagent | quote }}: {{ $models.subagentThinking | quote }}
+    "openai-codex/gpt-6.3-astra": "low",
+    "opencode-go/muse-ember-1.1": "high"{{ if $workLaptop }},
+    {{ $models.subagent | quote }}: {{ $models.subagentThinking | quote }}{{ end }}
   },
-{{- end }}
   "defaultProvider": {{ $models.provider | quote }},
   "defaultModel": {{ $models.main | quote }},
   "tuiMode": "regular",

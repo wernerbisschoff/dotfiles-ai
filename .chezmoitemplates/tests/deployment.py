@@ -88,12 +88,15 @@ class DeploymentTests(unittest.TestCase):
                 self.assertEqual(settings["defaultProvider"], provider)
                 self.assertEqual(settings["defaultModel"], model)
                 self.assertEqual(settings["defaultThinkingLevel"], thinking)
+                # Per-model pins hold on every host: ember high, astra low.
+                # Work additionally pins its terra subagent low.
+                expected_levels = {
+                    "openai-codex/gpt-6.3-astra": "low",
+                    "opencode-go/muse-ember-1.1": "high",
+                }
                 if hostname == "Werners-Work":
-                    self.assertEqual(settings.get("modelThinkingLevels"), {
-                        "openai-codex/gpt-6.1-terra": "low",
-                    })
-                else:
-                    self.assertNotIn("modelThinkingLevels", settings)
+                    expected_levels["openai-codex/gpt-6.1-terra"] = "low"
+                self.assertEqual(settings.get("modelThinkingLevels"), expected_levels)
                 # No enabledModels scope: every available model stays enabled.
                 self.assertNotIn("enabledModels", settings)
 
