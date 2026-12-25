@@ -15,7 +15,7 @@
 # 32768) so reasoning has headroom. Returned summaries stay bounded by
 # the existing maxSummaryLength validator, so nothing longer gets through.
 #
-# Runs on every apply (run_after_, like upgrade-ai-mise-tools.sh) so it
+# Runs on every apply after Pi extension updates so it
 # survives package updates. Pi loads the file at startup — restart pi.
 set -u
 

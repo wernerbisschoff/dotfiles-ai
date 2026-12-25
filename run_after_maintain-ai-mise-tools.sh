@@ -1,5 +1,5 @@
 #!/bin/bash
-# Upgrade the global AI toolchain (pi, herdr) on every apply.
+# Chezmoi runs maintain-* before patch-* so updates cannot undo local patches.
 # Keeps pi (and friends) current without relying on `pi update`, which
 # cannot self-update a mise-managed install.
 set -u
@@ -25,5 +25,12 @@ if mise upgrade --bump npm:@earendil-works/pi-coding-agent herdr; then
 	log_success "AI toolchain up to date"
 else
 	log_warn "AI toolchain upgrade failed; continuing"
+fi
+
+if has pi; then
+	log_info "Updating Pi extensions..."
+	pi update --extensions --no-approve || log_warn "Pi extension update failed; continuing"
+else
+	log_warn "Pi not found; skipping extension update"
 fi
 exit 0

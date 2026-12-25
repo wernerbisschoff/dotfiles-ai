@@ -45,6 +45,27 @@ class DeploymentTests(unittest.TestCase):
                         "-S", str(source.resolve()), "apply", *arguments,
                     ])
 
+    def test_apply_updates_extensions_before_patching_even_when_offline(self):
+        script = ROOT / "run_after_maintain-ai-mise-tools.sh"
+        self.assertLess(script.name, "run_after_patch-acp-summary-budget.sh")
+        with tempfile.TemporaryDirectory() as directory:
+            for name in ("mise", "pi"):
+                binary = Path(directory) / name
+                binary.write_text(
+                    '#!/bin/sh\n[ "$1" = activate ] && exit 0\n'
+                    'echo "${0##*/} $*" >> calls\nexit 1\n'
+                )
+                binary.chmod(0o755)
+            result = subprocess.run(
+                ["bash", str(script)], cwd=directory, check=True,
+                env={"PATH": f"{directory}:/usr/bin:/bin"}, capture_output=True, text=True,
+            )
+            self.assertEqual((Path(directory) / "calls").read_text().splitlines(), [
+                "mise upgrade --bump npm:@earendil-works/pi-coding-agent herdr",
+                "pi update --extensions --no-approve",
+            ])
+            self.assertIn("extension update failed", result.stdout)
+
     def test_runtime_artifacts_are_not_managed(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

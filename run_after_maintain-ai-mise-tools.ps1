@@ -1,8 +1,8 @@
 #Requires -Version 5.1
 <#
 .SYNOPSIS
-    Upgrade pi and herdr after an apply (Windows port of
-    run_after_upgrade-ai-mise-tools.sh).
+    Upgrade pi, herdr and Pi extensions before patch-* runs (Windows port of
+    run_after_maintain-ai-mise-tools.sh).
 
 .DESCRIPTION
     Runs on every apply, like the shell twin, so `mise upgrade --bump` keeps the
@@ -26,6 +26,15 @@ if ($LASTEXITCODE -ne 0) {
 $null = & mise upgrade --bump herdr 2>&1
 if ($LASTEXITCODE -ne 0) {
     Write-Output '[SKIP] herdr is not available on this platform'
+}
+
+if (Get-Command pi -ErrorAction SilentlyContinue) {
+    & pi update --extensions --no-approve
+    if ($LASTEXITCODE -ne 0) {
+        Write-Warning 'Pi extension update failed; continuing'
+    }
+} else {
+    Write-Warning 'Pi not found; skipping extension update'
 }
 
 exit 0
