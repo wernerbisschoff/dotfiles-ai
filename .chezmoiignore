@@ -61,11 +61,9 @@ install-ai-mise-tools.sh
 install-plannotator.sh
 npm-globals.sh
 seed-context-docs.sh
-upgrade-ai-mise-tools.sh
+maintain-ai-mise-tools.sh
 patch-acp-summary-budget.sh
-patch-pi-lens-tool-schema.sh
 patch-piolium-model.sh
-patch-pi-tui-rex-resize.sh
 {{ else -}}
 # PowerShell ports are Windows-only.
 *.ps1

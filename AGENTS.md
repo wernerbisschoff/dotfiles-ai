@@ -124,9 +124,8 @@ chezmoi -S "$PWD" add ~/.path/file        # track a new file from home
 
 ## Local Patches: pi npm packages
 
-Three scripts patch packages under `~/.pi/agent/npm/node_modules` or the
-bundled pi runtime, which `pi update --all` rewrites wholesale. All run on every
-apply and exit 0 with a warning when upstream has moved the target line.
+Two scripts patch packages under `~/.pi/agent/npm/node_modules` on full apply.
+Both warn and skip a patch if upstream has moved the target line.
 
 `run_after_patch-acp-summary-budget.sh` raises the summary token ceiling inside
 `billion-context-pi-lean`. Upstream (0.2.3 and 0.3.0) budgets every summary at
@@ -135,28 +134,14 @@ models exhaust that budget and compression fails with `hit its output limit`; af
 the patch the same ranges succeed. `compress.maxSummaryLength` in `~/.pi/acp.json`
 cannot help: it only validates the finished summary.
 
-`run_after_patch-pi-lens-tool-schema.sh` gives pi-lens `lsp_navigation` a concrete
-`items` type for `commandArguments` (upstream 4.4.11 serialises `{}`). OpenAI-compatible
-upstreams reject the whole tool list with `invalid_function_parameters`, so every
-request that carries it fails — including ACP summaries that never call a tool. The
-type list stays scalar-only: object/array branches would also need
-`additionalProperties: false` and nested `items`.
-
-`run_after_patch-pi-tui-rex-resize.sh` patches the bundled pi-tui chunk so Rex
-sessions redraw only the visible viewport on every full-redraw path (resize,
-clearOnShrink, and the viewport/shrink fallbacks) instead of clearing scrollback
-and replaying the whole conversation. Rex clients share terminal ownership, and
-every ownership flip between different pane sizes (83x55 Mac vs 49x45 iPhone)
-resizes the PTY; the full replay made the view flicker and jump back through
-history, and on the iPhone client the replays were appended to scrollback,
-splitting and repeating paragraphs. Non-Rex terminals keep the existing full
-replay.
+`run_after_patch-piolium-model.sh` keeps Piolium audit agents on the active
+model instead of selecting a separately billed provider.
 
 Pi loads packages at startup, so restart pi after patching. To re-apply the patches
 right after an update, use `mise run patch-pi`; `mise run pi-update` (`pi update --all`)
 and `mise run upgrade-ai` do this for you. Bare `pi update --all` does not.
 
-On Windows all three patches live in `run_after_patch-pi-packages.ps1` as literal
+On Windows both patches live in `run_after_patch-pi-packages.ps1` as literal
 `String.Replace` calls with the same rationale, and `mise run patch-pi` runs it.
 
 ## Documentation Lookup

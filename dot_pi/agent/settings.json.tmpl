@@ -29,7 +29,6 @@
     "npm:pi-better-paste-markers",
     "npm:@plannotator/pi-extension",
     "npm:billion-context-pi-lean",
-    "npm:pi-lens",
     "npm:@ssk_dev/pi-web-access-lean",
     "npm:@ssk_dev/pi-subagents-lean",
     "npm:@zenspc/pi-pstack"
@@ -44,7 +43,7 @@
   },
   "defaultProvider": {{ $models.provider | quote }},
   "defaultModel": {{ $models.main | quote }},
-  "tuiMode": "regular",
+  "tuiMode": "fullscreen",
 {{- if ne $shellPath "" }}
   "shellPath": {{ $shellPath | quote }},
 {{- end }}
@@ -53,8 +52,5 @@
     "use",
     "-g",
     "npm:{packageName}@{version}"
-  ],
-  "extensionChangelogVersions": {
-    "{\"source\":\"npm:pi-lens\",\"scope\":\"user\"}": "4.4.11"
-  }
+  ]
 }

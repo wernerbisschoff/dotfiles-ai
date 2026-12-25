@@ -88,6 +88,8 @@ class DeploymentTests(unittest.TestCase):
                 self.assertEqual(settings["defaultProvider"], provider)
                 self.assertEqual(settings["defaultModel"], model)
                 self.assertEqual(settings["defaultThinkingLevel"], thinking)
+                self.assertEqual(settings["tuiMode"], "fullscreen")
+                self.assertNotIn("npm:pi-lens", settings["packages"])
                 # Per-model pins hold on every host: ember high, astra low.
                 # Work additionally pins its terra subagent low.
                 expected_levels = {
