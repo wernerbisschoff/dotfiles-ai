@@ -21,8 +21,13 @@
 {{ end -}}
 !.pi/agent/prompts
 !.pi/agent/mcp.json
-# Settings are managed. Pi also updates them at runtime; review changes before applying.
+# Settings are seeded create-only (create_settings.json.tmpl): pi rewrites
+# settings.json at runtime (theme, packages, model), and those choices must
+# survive chezmoi applies. Delete the file and re-apply to re-seed from the
+# template. Same for theme-sync-config.json, which theme-sync writes when
+# its dark/light themes are changed in pi.
 !.pi/agent/settings.json
+!.pi/agent/theme-sync-config.json
 
 # Pi web-search config lives under ~/.config/pi via XDG
 .config/pi/*
