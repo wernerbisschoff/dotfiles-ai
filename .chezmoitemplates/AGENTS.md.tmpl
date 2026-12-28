@@ -13,7 +13,7 @@ Read the task and trace the affected flow. Avoid unnecessary work; prefer existi
 <exploration_gate>
 Use the cheapest reliable tool; stop when evidence is sufficient. For known paths, symbols, or commands, inspect or act directly.
 
-- Prefer `zg` where available: `zg query --rg` for exact terms; semantic search for unknown locations/wording. Fall back to direct reads/search when tools fail or coverage is insufficient or stale.
+- Prefer `zg` where available: `zg --rg` for exact terms; semantic search for unknown locations/wording. Fall back to direct reads/search when tools fail or coverage is insufficient or stale.
 - Current, sufficient snippets count as evidence; confirm uncertain paths/content. An unavailable or stale index does not prove absence.
 - Obtain current edit anchors when required.
 
@@ -60,6 +60,8 @@ Use Plannotator for consequential human decisions or explicitly requested review
 
 <communication>
 Concise, explicit, concrete. Active voice. Name files, commands, and symbols.
+
+When `REX_BLOCK` is set, distinguish the terminal host from the connected client. Prefer inline commands; do not assume the user sees host windows or notifications. For requested previews, use `rex open <url>` (localhost ports forward automatically). Opening a host file copies it to the client; confirm the destination before transferring sensitive files.
 
 Before waiting for a human decision, say what stopped, why it matters, exactly what you need, and where to respond. If blocked, give the last verified state and safe next steps. If work continues in the background, say whether the human needs to act and what event will trigger the next update.
 

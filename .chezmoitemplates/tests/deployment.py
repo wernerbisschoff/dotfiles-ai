@@ -12,6 +12,11 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class DeploymentTests(unittest.TestCase):
+    def test_pi_launches_zvec_grep_in_stdio_server_mode(self):
+        config = json.loads((ROOT / "dot_pi/agent/mcp.json").read_text())
+        server = config["mcpServers"]["zvec_grep"]
+        self.assertEqual([server["command"], *server["args"]], ["zg", "--server", "--stdio"])
+
     def test_apply_forwards_arguments_and_uses_its_own_checkout(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
