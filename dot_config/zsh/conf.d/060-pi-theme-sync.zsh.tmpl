@@ -7,6 +7,8 @@
 # OS fallback stays on: omarchy-theme-set-gnome flips color-scheme with the theme.
 #
 # Other hosts keep the defaults, so OSC 11 polling stays enabled there.
-if [[ $(hostname) == {{ .ai.hosts.desktop }} ]]; then
-  export PI_THEME_SYNC_OSC11_ENABLED=0
-fi
+case "$(hostname)" in
+  {{ range $i, $h := .ai.hosts.desktops }}{{ if $i }}|{{ end }}{{ $h }}{{ end }})
+    export PI_THEME_SYNC_OSC11_ENABLED=0
+    ;;
+esac

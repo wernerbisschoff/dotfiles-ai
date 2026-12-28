@@ -25,7 +25,13 @@ if has plannotator; then
 	echo "  → plannotator already installed ($(plannotator --version 2>/dev/null || echo unknown))"
 else
 	log_info "Installing plannotator (minimal: binary only)..."
-	curl -fsSL https://plannotator.ai/install.sh | bash -s -- --minimal
+	# Download to a temp file first: piping curl into `bash -s` aborts with
+	# `curl: (23) Failure writing output` when the installer exits/closes
+	# stdin mid-stream (observed on Linux) and fails the whole chezmoi apply.
+	installer_tmp="$(mktemp)"
+	curl -fsSL https://plannotator.ai/install.sh -o "$installer_tmp"
+	bash "$installer_tmp" --minimal
+	rm -f "$installer_tmp"
 	log_success "plannotator installed"
 fi
 
@@ -35,7 +41,9 @@ if ! has herdr; then
 	exit 0
 fi
 
-if herdr plugin list --json 2>/dev/null | grep -Fq '"repo":"herdr-annotate"'; then
+# Grep herestrings, not a pipe: under pipefail, `grep -q` closing early
+# SIGPIPEs the producer and the check reports "not installed" on a match.
+if grep -Fq '"repo":"herdr-annotate"' <<<"$(herdr plugin list --json 2>/dev/null || true)"; then
 	echo "  → $PLUGIN_REPO already installed"
 else
 	log_info "Installing $PLUGIN_REPO..."
@@ -45,7 +53,7 @@ fi
 
 PI_EXT="npm:@plannotator/pi-extension"
 if has pi; then
-	if pi list 2>/dev/null | grep -Fq "$PI_EXT"; then
+	if grep -Fq "$PI_EXT" <<<"$(pi list 2>/dev/null || true)"; then
 		echo "  → $PI_EXT already installed"
 	else
 		log_info "Installing $PI_EXT..."
@@ -58,7 +66,7 @@ fi
 
 LOCAL_PLUGIN="$HOME/.config/herdr/plugins/plannotator-review"
 if [[ -d "$LOCAL_PLUGIN" ]]; then
-	if herdr plugin list --json 2>/dev/null | grep -Fq '"plugin_id":"local.plannotator-review"'; then
+	if grep -Fq '"plugin_id":"local.plannotator-review"' <<<"$(herdr plugin list --json 2>/dev/null || true)"; then
 		echo "  → local.plannotator-review already linked"
 	else
 		log_info "Linking local.plannotator-review..."

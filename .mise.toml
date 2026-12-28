@@ -78,6 +78,14 @@ description = "Update pi and its packages, then re-apply the local package patch
 run = "pi update --all"
 depends_post = ["patch-pi"]
 
+# Pinned so `mise run apply` works standalone on a fresh machine (the apply
+# script calls bare `chezmoi`). node covers the test task and pi's npm
+# spawning when tasks run from this repo; the global registration for
+# machine-wide use lives in run_once_after_install-ai-mise-tools.sh.
+[tools]
+chezmoi = "2.70.3"
+node = "22"
+
 [tasks.upgrade-ai]
 description = "Upgrade pi and herdr, then re-apply the local package patches"
 run = "mise upgrade --bump npm:@earendil-works/pi-coding-agent herdr"

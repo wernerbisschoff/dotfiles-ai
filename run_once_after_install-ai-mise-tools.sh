@@ -22,7 +22,11 @@ fi
 
 eval "$(mise activate bash)"
 
-mise use -g --remove pi npm:@earendil-works/pi-coding-agent@latest herdr@latest
+# node is registered globally too: pi spawns `npm` for extension updates and
+# run_once_after_npm-globals.sh shells out to it — a mise npm-backend pi
+# install does not provide an npm shim on its own (fresh Omarchy/Arch,
+# where /usr/bin/node ships without npm).
+mise use -g --remove pi npm:@earendil-works/pi-coding-agent@latest herdr@latest node@22
 mise install
 mise upgrade --bump npm:@earendil-works/pi-coding-agent herdr
 
