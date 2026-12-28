@@ -632,7 +632,7 @@ function buildModelSegment(
 * visible). Shedding (drop model, then tokens) only runs when wrapping
 * adds no value (no branch, or line 1 overflows).
 */
-function renderLine(
+export function renderLine(
 theme: Theme,
 width: number,
 parts: {
@@ -702,7 +702,7 @@ return `${theme.fg("muted", "on")} ${branchStyled}`;
 const left2Full = buildLine2(branchText);
 // Right side treated as a unit for wrap mode: model • tokens together,
 // moved to a 3rd line (left-aligned) when it doesn't fit on line 2.
-const right = rightWithModel;
+const right = truncateToWidth(rightWithModel, width, "…");
 const tryLayout = (left2: string): string[] | null => {
 if (right && fitsWithGap(left2, right)) {
 return [line1, pad(left2, right)];
