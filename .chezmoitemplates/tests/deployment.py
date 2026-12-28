@@ -111,10 +111,10 @@ class DeploymentTests(unittest.TestCase):
                 self.assertEqual(settings["defaultThinkingLevel"], thinking)
                 self.assertEqual(settings["tuiMode"], "fullscreen")
                 self.assertNotIn("npm:pi-lens", settings["packages"])
-                # Per-model pins hold on every host: ember high, astra low.
+                # Per-model pins hold on every host: ember high, astra medium.
                 # Work additionally pins its terra subagent low.
                 expected_levels = {
-                    "openai-codex/gpt-6.3-astra": "low",
+                    "openai-codex/gpt-6.3-astra": "medium",
                     "opencode-go/muse-ember-1.1": "high",
                 }
                 if hostname == "Werners-Work":

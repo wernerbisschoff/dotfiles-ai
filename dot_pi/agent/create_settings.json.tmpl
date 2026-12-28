@@ -37,7 +37,7 @@
   "hideThinkingBlock": true,
   "defaultThinkingLevel": {{ ternary "high" "low" $workLaptop | quote }},
   "modelThinkingLevels": {
-    "openai-codex/gpt-6.3-astra": "low",
+    "openai-codex/gpt-6.3-astra": "medium",
     "opencode-go/muse-ember-1.1": "high"{{ if $workLaptop }},
     {{ $models.subagent | quote }}: {{ $models.subagentThinking | quote }}{{ end }}
   },
