@@ -3,11 +3,6 @@
 ai:
   hosts:
     workLaptop: Werners-Work
-    # Machines running Omarchy: pi theme-sync uses the omarchy-system theme
-    # instead of probing the terminal (see theme-sync-config.json.tmpl).
-    desktops:
-      - werner-desktop
-      - werner-omarchy
   # Model profile: `work` for the work laptop, `personal` otherwise.
   # `main` drives the session; `subagent` pins the default agent model;
   # `reviewer` (personal only) pins the Plan/Judge agents;
