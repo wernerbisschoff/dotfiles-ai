@@ -27,6 +27,9 @@
  *   • git status   → re-read after agent_end, tool_execution_end,
  *                    session_info_changed, or branch change
  *   • runtime      → re-detect on cwd change (session-level)
+ *   • footer race  → Pi keeps only the last setFooter factory; a settle
+ *                    watcher re-installs this footer if a later-loading
+ *                    extension (Omarchy) displaced it during startup
  *
  * Hidden chrome (kept from previous version):
  *   • Default header (logo + keybinding hints)
@@ -733,6 +736,20 @@ return [line1, truncateToWidth(left2Full, width, "")];
 
 // ─── Extension ─────────────────────────────────────────────────────────────
 
+// Pi keeps only the last setFooter() factory: replacing it disposes the
+// previous component. Discovery in ~/.pi/agent/extensions is alphabetical,
+// so Omarchy's footer (extensions/omarchy/, after footer.ts) runs its
+// session_start handler after ours and silently displaced this footer.
+// The factory below flags its own dispose(); a settle watcher (the same
+// pattern message-history.ts uses for the editor) re-installs this footer
+// if displaced during startup, then stops once it survives
+// FOOTER_SETTLE_STABLE_POLLS polls. No competitor on other machines: the
+// watcher simply expires with no re-install. Header is untouched: it is
+// installed synchronously here, so a later backdrop header still wins.
+const FOOTER_SETTLE_POLL_MS = 250;
+const FOOTER_SETTLE_STABLE_POLLS = 20;
+const FOOTER_SETTLE_MAX_POLLS = 120;
+
 export default function (pi: ExtensionAPI) {
 	// Subscribe to gatekeeper permission-level changes (preserved from prior version)
 	pi.events.on("perm:changed", (data: { mode: string }) => {
@@ -740,8 +757,25 @@ export default function (pi: ExtensionAPI) {
 		currentPermMode = data.mode as GatekeeperMode;
 	});
 
+	let footerEpoch = 0;
+	let footerSettleTimer: ReturnType<typeof setInterval> | null = null;
+
+	const stopFooterWatch = (): void => {
+		if (footerSettleTimer) {
+			clearInterval(footerSettleTimer);
+			footerSettleTimer = null;
+		}
+	};
+
+	pi.on("session_shutdown", () => {
+		stopFooterWatch();
+	});
+
 	pi.on("session_start", async (_event, ctx) => {
 		if (ctx.mode !== "tui") return;
+		footerEpoch += 1;
+		stopFooterWatch();
+		const footerEpochAtStart = footerEpoch;
 
 		const cwd = ctx.sessionManager.getCwd();
 
@@ -769,7 +803,10 @@ export default function (pi: ExtensionAPI) {
 
 		// ── Custom footer ───────────────────────────────────────────────────
 
-		ctx.ui.setFooter((tui, theme, footerData) => {
+		let footerDisplaced = false;
+		const installFooter = (): void => {
+			ctx.ui.setFooter((tui, theme, footerData) => {
+				footerDisplaced = false;
 			tuiRef.current = tui;
 			const unsubBranch = footerData.onBranchChange(() => {
 				// branch change ⇒ status is stale (set up/tear down branches
@@ -778,7 +815,10 @@ export default function (pi: ExtensionAPI) {
 			});
 
 			return {
-				dispose: unsubBranch,
+				dispose: () => {
+					footerDisplaced = true;
+					unsubBranch();
+				},
 				invalidate() {
 					// Per-render caching would go here; we always re-read for
 					// the next render so a no-op invalidate is fine.
@@ -804,8 +844,35 @@ const target = lines.length >= 2 ? 1 : 0;
 lines[target] = truncateToWidth(lines[target] + tail, width, "");
 return lines;
 },
-			};
-		});
+				};
+			});
+		};
+
+		const watchFooter = (): void => {
+			stopFooterWatch();
+			let polls = 0;
+			let stable = 0;
+			footerSettleTimer = setInterval(() => {
+				try {
+					if (footerEpochAtStart !== footerEpoch) return stopFooterWatch();
+					polls += 1;
+					if (polls > FOOTER_SETTLE_MAX_POLLS) return stopFooterWatch();
+					if (footerDisplaced) {
+						stable = 0;
+						installFooter();
+						return;
+					}
+					stable += 1;
+					if (stable >= FOOTER_SETTLE_STABLE_POLLS) stopFooterWatch();
+				} catch {
+					stopFooterWatch();
+				}
+			}, FOOTER_SETTLE_POLL_MS);
+			footerSettleTimer.unref?.();
+		};
+
+		installFooter();
+		watchFooter();
 
 		// Keep git status fresh on terminal activity that can change tracked files
 		pi.on("tool_execution_end", () => {
