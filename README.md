@@ -16,7 +16,7 @@ alone and it works, with no OS/shell repo required.
 | `dot_config/pi/**` | `~/.config/pi/` (web-search config) |
 | `dot_config/herdr/**` | `~/.config/herdr/` (incl. plugin config) |
 | `dot_plannotator/**` | `~/.plannotator/` |
-| `dot_config/zsh/conf.d/060-pi-theme-sync.zsh.tmpl`, `070-herdr.zsh` | `~/.config/zsh/conf.d/` |
+| `dot_config/zsh/conf.d/070-herdr.zsh` | `~/.config/zsh/conf.d/` |
 
 Source dir: `~/.local/share/chezmoi-ai`. OS/shell targets (zsh, starship,
 gitconfig, SSH) live in a separate private companion repo; nothing here needs it.
@@ -44,11 +44,10 @@ Tasks: `mise run diff|status|edit|verify|test|lint|format|fix|install`.
 A full apply takes over `~/.pi`, `~/.codex`, and `~/.agents`, and runs the
 installers: global `mise` tools (`pi`, `herdr`), npm globals, the
 plannotator binary, and libref docs. Whatever already sits at those
-destinations is replaced, not merged — except `~/.pi/agent/settings.json`
-and `~/.pi/agent/theme-sync-config.json`, which are seeded create-only
-(`create_` sources): they are written only when missing, so choices made
-in pi (theme, packages, model) survive applies. Delete one and re-apply
-to re-seed it from its template.
+destinations is replaced, not merged — except `~/.pi/agent/settings.json`,
+which is seeded create-only (`create_` source): it is written only when
+missing, so choices made in pi (theme, packages, model) survive applies.
+Delete it and re-apply to re-seed it from its template.
 
 Preview with `mise run diff`, or apply a single target:
 

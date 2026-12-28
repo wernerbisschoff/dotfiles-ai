@@ -7,3 +7,8 @@
 # OSC 11 probing is no longer disabled on Omarchy desktops: pi-theme-sync
 # now maps appearances to pi's built-in dark/light themes everywhere.
 .config/zsh/conf.d/060-pi-theme-sync.zsh
+# theme-sync extension removed: it polled appearance every 4s and forced
+# its detected theme over manual picks (stuck on dark via the gsettings
+# fallback on Omarchy). Pi's own theme setting is authoritative again.
+.pi/agent/extensions/theme-sync.ts
+.pi/agent/theme-sync-config.json
