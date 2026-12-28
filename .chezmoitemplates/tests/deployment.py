@@ -102,7 +102,7 @@ class DeploymentTests(unittest.TestCase):
                     ["chezmoi", "-S", str(ROOT), "--override-data",
                      json.dumps({"chezmoi": {"hostname": hostname}}),
                      "execute-template", "--file",
-                     str(ROOT / "dot_pi/agent/settings.json.tmpl")],
+                     str(ROOT / "dot_pi/agent/create_settings.json.tmpl")],
                     capture_output=True, text=True, check=True,
                 )
                 settings = json.loads(result.stdout)
