@@ -42,9 +42,18 @@ description = "Verify chezmoi configuration"
 run = 'chezmoi -S {{config_root | quote}} verify'
 run_windows = 'chezmoi -S "{{config_root}}" verify'
 
+[tasks.verify-config]
+description = "Verify managed configuration without recurring scripts"
+run = 'chezmoi -S {{config_root | quote}} verify --exclude=scripts'
+run_windows = 'chezmoi -S "{{config_root}}" verify --exclude=scripts'
+
 [tasks.test]
 description = "Test commit helper, Python plugin, deployment safeguards, herdr state reporting, acp continuation, and pi-timeline capture/derivation"
 run = "bash .chezmoitemplates/tests/commit-helper.sh && PYTHONDONTWRITEBYTECODE=1 python3 .chezmoitemplates/tests/plannotator-review.py && PYTHONDONTWRITEBYTECODE=1 python3 .chezmoitemplates/tests/deployment.py && node .chezmoitemplates/tests/herdr-subagent-busy.mjs && node .chezmoitemplates/tests/acp-continue.mjs && node .chezmoitemplates/tests/pi-timeline.mjs && node .chezmoitemplates/tests/pi-timeline-report.mjs"
+
+[tasks.test-footer]
+description = "Check footer widths using the installed Pi renderer"
+run = "pi --offline -ne -e .chezmoitemplates/tests/pi-footer.mjs --help"
 
 [tasks.lint]
 description = "Lint shell scripts"
@@ -85,6 +94,7 @@ depends_post = ["patch-pi"]
 [tools]
 chezmoi = "2.70.3"
 node = "22"
+shellcheck = "0.12.0"
 
 [tasks.upgrade-ai]
 description = "Upgrade pi and herdr, then re-apply the local package patches"
