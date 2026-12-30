@@ -29,6 +29,7 @@ import {
 	matchesKey,
 	truncateToWidth,
 	wrapTextWithAnsi,
+	visibleWidth,
 } from "@earendil-works/pi-tui";
 import { Type, type Static } from "typebox";
 
@@ -90,16 +91,18 @@ class QueueOverlay implements Component {
 
 	private visibleRows(): number {
 		const rows = this.tui.terminal?.rows;
-		if (typeof rows !== "number" || rows <= 0) return 18;
-		return Math.min(40, Math.max(8, rows - 6));
+		if (typeof rows !== "number" || rows <= 0) return 14;
+		// Content rows only: frame border, header, and footer add 7 lines.
+		return Math.min(32, Math.max(6, rows - 11));
 	}
 
 	private lines(): string[] {
-		const width = Math.max(20, this.width);
-		if (width === this.cachedWidth) return this.cachedLines;
+		const inner = Math.max(10, Math.max(12, this.width) - 4);
+		if (inner === this.cachedWidth) return this.cachedLines;
 		const out: string[] = [];
 		this.items.forEach((m, i) => {
-			if (i > 0) out.push("", this.theme.fg("dim", "————————"), "");
+			if (i > 0)
+				out.push("", this.theme.fg("dim", "─".repeat(Math.min(24, inner))), "");
 			out.push(
 				this.theme.fg(
 					"accent",
@@ -107,9 +110,9 @@ class QueueOverlay implements Component {
 				),
 				"",
 			);
-			out.push(...wrapTextWithAnsi(m.text, width));
+			out.push(...wrapTextWithAnsi(m.text, inner));
 		});
-		this.cachedWidth = width;
+		this.cachedWidth = inner;
 		this.cachedLines = out;
 		return out;
 	}
@@ -128,23 +131,43 @@ class QueueOverlay implements Component {
 
 	render(width: number): string[] {
 		this.width = width;
+		const panel = Math.max(12, width);
+		const inner = panel - 4;
 		const lines = this.lines();
 		const visible = this.visibleRows();
 		const start = Math.min(this.offset, this.maxOffset());
 		const end = Math.min(lines.length, start + visible);
-		return [
-			this.theme.fg("accent", "Queued messages"),
-			this.theme.fg(
-				"muted",
-				`${this.items.length} message(s), shown in full · ↑/↓ PgUp/PgDn or wheel to scroll · Esc/q to close`,
+		const border = (s: string) => this.theme.fg("dim", s);
+		const frame = (line: string) =>
+			`${border("│")} ${line}${" ".repeat(Math.max(0, inner - visibleWidth(line)))} ${border("│")}`;
+		const top = `${border("╭")}${border("─".repeat(panel - 2))}${border("╮")}`;
+		const bottom = `${border("╰")}${border("─".repeat(panel - 2))}${border("╯")}`;
+		const head = this.theme.fg("accent", "Queued messages");
+		const sub = this.theme.fg(
+			"muted",
+			truncateToWidth(
+				`${this.items.length} message(s), shown in full · ↑/↓ PgUp/PgDn or wheel · Esc/q to close`,
+				inner,
+				"…",
 			),
-			"",
-			...lines.slice(start, end),
-			"",
-			this.theme.fg(
-				"dim",
+		);
+		const foot = this.theme.fg(
+			"dim",
+			truncateToWidth(
 				`Lines ${lines.length > 0 ? start + 1 : 0}–${end} of ${lines.length} · closing marks all read`,
+				inner,
+				"…",
 			),
+		);
+		return [
+			top,
+			frame(head),
+			frame(sub),
+			frame(""),
+			...lines.slice(start, end).map(frame),
+			frame(""),
+			frame(foot),
+			bottom,
 		];
 	}
 
@@ -290,7 +313,7 @@ export default function (pi: ExtensionAPI) {
 				const viewed = await ctx.ui.custom<string[]>(
 					(tui, theme, _keybindings, done) =>
 						new QueueOverlay(items, tui, theme, done),
-					{ overlay: true },
+					{ overlay: true, overlayOptions: { width: "80%" } },
 				);
 				const readIds = (viewed ?? []).filter((id) =>
 					items.some((m) => m.id === id),
