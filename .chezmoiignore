@@ -26,6 +26,7 @@
 # survive chezmoi applies. Delete the file and re-apply to re-seed from the
 # template.
 !.pi/agent/settings.json
+!.pi/agent/subagents.json
 
 # Pi web-search config lives under ~/.config/pi via XDG
 .config/pi/*
@@ -67,6 +68,7 @@ seed-context-docs.sh
 maintain-ai-mise-tools.sh
 patch-acp-summary-budget.sh
 patch-piolium-model.sh
+patch-fleet.sh
 {{ else -}}
 # PowerShell ports are Windows-only.
 *.ps1

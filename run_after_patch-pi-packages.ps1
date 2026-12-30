@@ -81,4 +81,21 @@ Update-SourceLine `
     -Patched 'const resolvedModel = options.model;' `
     -Label 'Piolium active model inheritance'
 
+# Backport tintinweb/pi-subagents#517: refresh after the session is ready.
+$fleet = Join-Path $nodeModules '@tintinweb\pi-subagents'
+$manifest = Join-Path $fleet 'package.json'
+$source = Join-Path $fleet 'src\index.ts'
+if ((Test-Path -LiteralPath $manifest) -and (Test-Path -LiteralPath $source)) {
+    $version = (Get-Content -Raw -LiteralPath $manifest | ConvertFrom-Json).version
+    $guard = 'if (!record.isBackground || !isTopLevelAgent(record)) return;'
+    $refresh = 'if (record.session && record.workflowId === undefined) fleet.update();'
+    $text = [System.IO.File]::ReadAllText($source)
+    if ($text.Contains($refresh)) { exit 0 }
+    if ($version -ne '0.27.0' -or $text.IndexOf($guard) -ne $text.LastIndexOf($guard)) {
+        Write-Warning "FleetView patch skipped: check pi-subagents $version against #517"
+    } else {
+        Update-SourceLine -Path $source -Original $guard -Patched "$refresh`n    $guard" -Label 'FleetView session refresh'
+    }
+}
+
 exit 0

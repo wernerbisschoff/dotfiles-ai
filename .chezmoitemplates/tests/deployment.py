@@ -12,6 +12,29 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class DeploymentTests(unittest.TestCase):
+    def test_fleet_refreshes_at_session_creation_only_on_supported_source(self):
+        guard = "if (!record.isBackground || !isTopLevelAgent(record)) return;"
+        refresh = "if (record.session && record.workflowId === undefined) fleet.update();"
+        with tempfile.TemporaryDirectory() as home:
+            package = Path(home) / ".pi/agent/npm/node_modules/@tintinweb/pi-subagents"
+            target = package / "src/index.ts"
+            target.parent.mkdir(parents=True)
+            for version, source, expected in [
+                ("0.27.0", guard, refresh + "\n    " + guard),
+                ("0.27.1", guard, guard),
+                ("0.27.0", "changed", "changed"),
+            ]:
+                (package / "package.json").write_text(json.dumps({"version": version}))
+                target.write_text(source)
+                for _ in range(2):
+                    subprocess.run(["bash", str(ROOT / "run_after_patch-fleet.sh")],
+                                   env={**os.environ, "HOME": home}, check=True, capture_output=True)
+                    self.assertEqual(target.read_text(), expected)
+
+    def test_pi_seeds_only_the_interactive_agent_list(self):
+        config = json.loads((ROOT / "dot_pi/agent/create_subagents.json").read_text())
+        self.assertEqual(config, {"widgetMode": "off", "fleetView": True})
+
     def test_pi_launches_zvec_grep_in_stdio_server_mode(self):
         config = json.loads((ROOT / "dot_pi/agent/mcp.json").read_text())
         server = config["mcpServers"]["zvec_grep"]

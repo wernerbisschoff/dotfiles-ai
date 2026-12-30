@@ -57,7 +57,7 @@ run = "pi --offline -ne -e .chezmoitemplates/tests/pi-footer.mjs --help"
 
 [tasks.lint]
 description = "Lint shell scripts"
-run = "shellcheck dot_agents/skills/*/executable_*.tmpl .chezmoitemplates/scripts/*.sh run_once_after_*.sh run_after_patch-piolium-model.sh bootstrap.sh"
+run = "shellcheck dot_agents/skills/*/executable_*.tmpl .chezmoitemplates/scripts/*.sh run_once_after_*.sh run_after_patch-piolium-model.sh run_after_patch-fleet.sh bootstrap.sh"
 
 [tasks.format]
 description = "Format shell scripts"
@@ -79,6 +79,7 @@ description = "Re-apply local patches to pi npm packages after an update"
 run = [
   "bash run_after_patch-acp-summary-budget.sh",
   "bash run_after_patch-piolium-model.sh",
+  "bash run_after_patch-fleet.sh",
 ]
 run_windows = "powershell -NoProfile -ExecutionPolicy Bypass -File run_after_patch-pi-packages.ps1"
 
