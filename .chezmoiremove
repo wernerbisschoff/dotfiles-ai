@@ -17,3 +17,5 @@
 # typescript-best-practices skill removed: generic language guidance not worth a standing skill.
 .agents/skills/typescript-best-practices/SKILL.md
 .agents/skills/typescript-best-practices/references/patterns.md
+# comment-sicko agent removed: no no-comments skill ever invoked it.
+.pi/agent/agents/comment-sicko.md

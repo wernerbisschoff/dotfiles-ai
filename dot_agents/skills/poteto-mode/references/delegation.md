@@ -7,7 +7,7 @@ Distilled from pstack's Pi references. There is no pstack model-role table anymo
 - Delegate only when the user's request or applicable instructions authorize it. Read the installed subagents guidance for the current tool API before first delegation in a setup you have not used.
 - Keep launches asynchronous and use native completion delivery; do not poll or wrap runs in manual subprocesses.
 - Briefs carry file pointers, not inlined context, except where the brief must carry an upstream report. Every direct kickoff into a poteto-mode run starts with the `worker.md` line from the poteto-mode skill.
-- **Read-only delegates:** a tool allowlist does not change a writer agent's acceptance role. For review-only work use an agent defined read-only (for example `Explore`, `Judge`, or `comment-sicko`), fresh context, and an explicit read-only tool list. Acceptance policy `none` is not a review verdict and not a filesystem sandbox; the parent still checks findings and terminal metadata.
+- **Read-only delegates:** a tool allowlist does not change a writer agent's acceptance role. For review-only work use an agent defined read-only (for example `Explore` or `Judge`), fresh context, and an explicit read-only tool list. Acceptance policy `none` is not a review verdict and not a filesystem sandbox; the parent still checks findings and terminal metadata.
 - One writer per worktree; parallel writers get separate worktrees or output paths. A measurement brief names exact SHAs and method, and the worker records both.
 
 ## Models and panels
