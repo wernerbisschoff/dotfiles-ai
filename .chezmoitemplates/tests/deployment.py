@@ -139,20 +139,21 @@ class DeploymentTests(unittest.TestCase):
                 self.assertEqual(settings["defaultThinkingLevel"], thinking)
                 self.assertEqual(settings["tuiMode"], "fullscreen")
                 self.assertNotIn("npm:pi-lens", settings["packages"])
-                # Per-model pins: ember high everywhere; the cycle/second
-                # model medium (astra on work, sol on personal).
-                # Work additionally pins its terra subagent low.
-                pin_model = (
-                    "openai-codex/gpt-6.3-astra"
-                    if hostname == "Werners-Work"
-                    else "openai-codex/gpt-6.2-sol"
-                )
-                expected_levels = {
-                    pin_model: "medium",
-                    "opencode-go/muse-ember-1.1": "high",
-                }
+                # Per-model pins: ember high everywhere. Personal pins sol
+                # medium; work pins astra medium + sol high for its cycle
+                # pair, plus its terra subagent low.
                 if hostname == "Werners-Work":
-                    expected_levels["openai-codex/gpt-6.1-terra"] = "low"
+                    expected_levels = {
+                        "openai-codex/gpt-6.3-astra": "medium",
+                        "openai-codex/gpt-6.2-sol": "high",
+                        "opencode-go/muse-ember-1.1": "high",
+                        "openai-codex/gpt-6.1-terra": "low",
+                    }
+                else:
+                    expected_levels = {
+                        "openai-codex/gpt-6.2-sol": "medium",
+                        "opencode-go/muse-ember-1.1": "high",
+                    }
                 self.assertEqual(settings.get("modelThinkingLevels"), expected_levels)
                 # No enabledModels scope: every available model stays enabled.
                 self.assertNotIn("enabledModels", settings)
@@ -173,7 +174,7 @@ class DeploymentTests(unittest.TestCase):
 
     def test_pi_model_cycle_extension_pair_is_host_specific(self):
         pairs = {
-            "Werners-Work": ["openai-codex/gpt-6.3-astra", "openai-codex/gpt-6.1-terra"],
+            "Werners-Work": ["openai-codex/gpt-6.3-astra", "openai-codex/gpt-6.2-sol"],
             "personal-laptop": ["opencode-go/muse-ember-1.1", "openai-codex/gpt-6.2-sol", "routerplus/deepseek/deepseek-v4.1-flash-1214"],
         }
         for hostname, pair in pairs.items():

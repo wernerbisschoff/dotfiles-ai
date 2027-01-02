@@ -15,7 +15,7 @@ ai:
       subagentThinking: low
       cycle:
         - openai-codex/gpt-6.3-astra
-        - openai-codex/gpt-6.1-terra
+        - openai-codex/gpt-6.2-sol
     personal:
       provider: opencode-go
       main: muse-ember-1.1
