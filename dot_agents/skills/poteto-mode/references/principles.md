@@ -60,7 +60,7 @@ Validate, narrow, and handle errors where data crosses a system boundary (CLI ar
 
 ### Type System Discipline
 *Trigger: designing types or a signature in any statically typed language.*
-Make the compiler reject impossible states, mismatched primitives, and unhandled variants. Brand semantic primitives that share an underlying type but mean different things; validate once at creation. External data is untyped until parsed at the boundary into a named domain type. Derive types from authoritative schemas instead of hand-rolling parallel shapes. For TypeScript specifics, the `typescript-best-practices` skill applies.
+Make the compiler reject impossible states, mismatched primitives, and unhandled variants. Brand semantic primitives that share an underlying type but mean different things; validate once at creation. External data is untyped until parsed at the boundary into a named domain type. Derive types from authoritative schemas instead of hand-rolling parallel shapes.
 
 ### Make Operations Idempotent
 *Trigger: designing commands, lifecycle steps, or loops that run amid crashes, restarts, and retries.*

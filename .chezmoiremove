@@ -14,3 +14,6 @@
 .pi/agent/theme-sync-config.json
 # user-queue extension removed: the queue_message inbox and /queue overlay are dropped.
 .pi/agent/extensions/user-queue.ts
+# typescript-best-practices skill removed: generic language guidance not worth a standing skill.
+.agents/skills/typescript-best-practices/SKILL.md
+.agents/skills/typescript-best-practices/references/patterns.md
