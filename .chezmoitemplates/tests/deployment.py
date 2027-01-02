@@ -139,10 +139,16 @@ class DeploymentTests(unittest.TestCase):
                 self.assertEqual(settings["defaultThinkingLevel"], thinking)
                 self.assertEqual(settings["tuiMode"], "fullscreen")
                 self.assertNotIn("npm:pi-lens", settings["packages"])
-                # Per-model pins hold on every host: ember high, astra medium.
+                # Per-model pins: ember high everywhere; the cycle/second
+                # model medium (astra on work, sol on personal).
                 # Work additionally pins its terra subagent low.
+                pin_model = (
+                    "openai-codex/gpt-6.3-astra"
+                    if hostname == "Werners-Work"
+                    else "openai-codex/gpt-6.2-sol"
+                )
                 expected_levels = {
-                    "openai-codex/gpt-6.3-astra": "medium",
+                    pin_model: "medium",
                     "opencode-go/muse-ember-1.1": "high",
                 }
                 if hostname == "Werners-Work":
@@ -168,7 +174,7 @@ class DeploymentTests(unittest.TestCase):
     def test_pi_model_cycle_extension_pair_is_host_specific(self):
         pairs = {
             "Werners-Work": ["openai-codex/gpt-6.3-astra", "openai-codex/gpt-6.1-terra"],
-            "personal-laptop": ["opencode-go/muse-ember-1.1", "openai-codex/gpt-6.3-astra"],
+            "personal-laptop": ["opencode-go/muse-ember-1.1", "openai-codex/gpt-6.2-sol"],
         }
         for hostname, pair in pairs.items():
             with self.subTest(hostname=hostname):
@@ -186,13 +192,13 @@ class DeploymentTests(unittest.TestCase):
 
 
     def test_pi_subagent_model_defaults_are_host_specific(self):
-        astra = "openai-codex/gpt-6.3-astra"
+        reviewer = "openai-codex/gpt-6.2-sol"
         ember = "opencode-go/muse-ember-1.1"
         for agent, model, thinking in (
             ("general-purpose", ember, "medium"),
             ("Explore", ember, "low"),
-            ("Plan", astra, "low"),
-            ("Judge", astra, "low"),
+            ("Plan", reviewer, "low"),
+            ("Judge", reviewer, "low"),
         ):
             for hostname in ("personal-laptop", "Werners-Work"):
                 with self.subTest(agent=agent, hostname=hostname):

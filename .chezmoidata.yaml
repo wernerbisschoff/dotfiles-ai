@@ -21,7 +21,7 @@ ai:
       main: muse-ember-1.1
       subagent: opencode-go/muse-ember-1.1
       subagentThinking: medium
-      reviewer: openai-codex/gpt-6.3-astra
+      reviewer: openai-codex/gpt-6.2-sol
       cycle:
         - opencode-go/muse-ember-1.1
-        - openai-codex/gpt-6.3-astra
+        - openai-codex/gpt-6.2-sol

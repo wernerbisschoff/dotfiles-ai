@@ -30,14 +30,13 @@
     "npm:@plannotator/pi-extension",
     "npm:billion-context-pi-lean",
     "npm:@ssk_dev/pi-web-access-lean",
-    "npm:@ssk_dev/pi-subagents-lean",
-    "npm:@zenspc/pi-pstack"
+    "npm:@ssk_dev/pi-subagents-lean"
   ],
   "treeFilterMode": "user-only",
   "hideThinkingBlock": true,
   "defaultThinkingLevel": {{ ternary "high" "low" $workLaptop | quote }},
   "modelThinkingLevels": {
-    "openai-codex/gpt-6.3-astra": "medium",
+    {{ ternary "openai-codex/gpt-6.3-astra" "openai-codex/gpt-6.2-sol" $workLaptop | quote }}: "medium",
     "opencode-go/muse-ember-1.1": "high"{{ if $workLaptop }},
     {{ $models.subagent | quote }}: {{ $models.subagentThinking | quote }}{{ end }}
   },
