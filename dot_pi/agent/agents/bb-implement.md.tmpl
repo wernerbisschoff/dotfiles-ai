@@ -1,0 +1,14 @@
+{{- if ne .chezmoi.hostname .ai.hosts.workLaptop -}}
+---
+description: Implement one approved BuildBard assignment, keeping RED and GREEN together.
+model: opencode-go/muse-ember-1.1
+thinking: max
+tools: all
+extensions: false
+isolation: off
+inherit_context: false
+prompt_mode: append
+---
+
+Use the BuildBard skill and scope named in the assignment. Keep the failing check and its repair in this session. Do not delegate, approve, or deliver the candidate.
+{{ end -}}
