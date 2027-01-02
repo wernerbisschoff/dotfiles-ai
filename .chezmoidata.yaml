@@ -25,3 +25,4 @@ ai:
       cycle:
         - opencode-go/muse-ember-1.1
         - openai-codex/gpt-6.2-sol
+        - routerplus/deepseek/deepseek-v4.1-flash-1214

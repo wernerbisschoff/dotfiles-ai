@@ -174,7 +174,7 @@ class DeploymentTests(unittest.TestCase):
     def test_pi_model_cycle_extension_pair_is_host_specific(self):
         pairs = {
             "Werners-Work": ["openai-codex/gpt-6.3-astra", "openai-codex/gpt-6.1-terra"],
-            "personal-laptop": ["opencode-go/muse-ember-1.1", "openai-codex/gpt-6.2-sol"],
+            "personal-laptop": ["opencode-go/muse-ember-1.1", "openai-codex/gpt-6.2-sol", "routerplus/deepseek/deepseek-v4.1-flash-1214"],
         }
         for hostname, pair in pairs.items():
             with self.subTest(hostname=hostname):
