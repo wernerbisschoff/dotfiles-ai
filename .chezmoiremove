@@ -12,3 +12,5 @@
 # fallback on Omarchy). Pi's own theme setting is authoritative again.
 .pi/agent/extensions/theme-sync.ts
 .pi/agent/theme-sync-config.json
+# user-queue extension removed: the queue_message inbox and /queue overlay are dropped.
+.pi/agent/extensions/user-queue.ts
